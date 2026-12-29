@@ -4,24 +4,29 @@ import {
   apiActivatePrompt,
   apiAddCustomGuardrail,
   apiCreateCard,
+  apiCreateCustomModel,
   apiCreateProject,
   apiCreatePrompt,
   apiDeleteCard,
+  apiDeleteCustomModel,
   apiDeleteProject,
   apiFetchWorkspace,
   apiImportWorkspace,
   apiLogout,
   apiPatchCard,
   apiPatchGuardrail,
+  apiPatchPromptEval,
   fetchAuthMe,
   type AuthUser,
 } from '../lib/api';
 import { slugify } from '../lib/rules';
 import { loadWorkspace, resetWorkspace, saveWorkspace } from '../lib/storage';
 import type {
+  EvalStatus,
   FeatureCard,
   FeatureGuardrail,
   GuardrailStatus,
+  ModelSpec,
   Project,
   PromptVersion,
   RoleType,
@@ -54,6 +59,18 @@ interface CreatePromptInput {
   userTemplate: string;
   changeNote: string;
   activate?: boolean;
+  evalStatus?: EvalStatus;
+  evalScore?: number | null;
+  evalNote?: string;
+}
+
+interface CreateCustomModelInput {
+  id: string;
+  provider: string;
+  displayName: string;
+  inputPrice1m: number;
+  outputPrice1m: number;
+  maxContextTokens: number;
 }
 
 export interface SyncToast {
@@ -63,6 +80,7 @@ export interface SyncToast {
 
 interface WorkspaceContextValue {
   data: WorkspaceData;
+  allModels: ModelSpec[];
   user: AuthUser | null;
   authConfigured: boolean;
   isCloudMode: boolean;
@@ -76,9 +94,12 @@ interface WorkspaceContextValue {
   updateCard: (cardId: string, patch: Partial<FeatureCard>) => void;
   deleteCard: (cardId: string) => void;
   createPromptVersion: (input: CreatePromptInput) => PromptVersion;
+  updatePromptEval: (promptId: string, patch: { evalStatus: EvalStatus; evalScore: number | null; evalNote: string }) => void;
   activatePromptVersion: (cardId: string, promptId: string) => void;
   updateGuardrail: (guardrailId: string, status: GuardrailStatus, note?: string) => void;
   addCustomGuardrail: (cardId: string, title: string) => void;
+  addCustomModel: (input: CreateCustomModelInput) => void;
+  deleteCustomModel: (modelId: string) => void;
   importWorkspace: (next: WorkspaceData) => void;
   resetDemo: () => void;
 }
@@ -248,6 +269,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       userTemplate: '{{input}}',
       changeNote: 'Initial prompt created with card.',
       isActive: true,
+      evalStatus: 'untested',
+      evalScore: null,
+      evalNote: '',
       createdAt: now,
     };
 
@@ -327,6 +351,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         userTemplate: input.userTemplate,
         changeNote: input.changeNote.trim(),
         isActive: shouldActivate,
+        evalStatus: input.evalStatus ?? 'untested',
+        evalScore: input.evalScore ?? null,
+        evalNote: input.evalNote?.trim() ?? '',
         createdAt: now,
       };
 
@@ -348,6 +375,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
             userTemplate: prompt.userTemplate,
             changeNote: prompt.changeNote,
             activate: shouldActivate,
+            evalStatus: prompt.evalStatus,
+            evalScore: prompt.evalScore,
+            evalNote: prompt.evalNote,
           }),
         );
       }
@@ -355,6 +385,17 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       return prompt;
     },
     [data.prompts, isCloudMode, runSync],
+  );
+
+  const updatePromptEval = useCallback(
+    (promptId: string, patch: { evalStatus: EvalStatus; evalScore: number | null; evalNote: string }) => {
+      setData((prev) => ({
+        ...prev,
+        prompts: prev.prompts.map((p) => (p.id === promptId ? { ...p, ...patch } : p)),
+      }));
+      if (isCloudMode) runSync(apiPatchPromptEval(promptId, patch));
+    },
+    [isCloudMode, runSync],
   );
 
   const activatePromptVersion = useCallback((cardId: string, promptId: string) => {
@@ -427,9 +468,68 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setData(resetWorkspace());
   }, []);
 
+  const allModels = useMemo<ModelSpec[]>(() => {
+    const custom = data.customModels ?? [];
+    const builtInIds = new Set(MODEL_CATALOG.map((m) => m.id));
+    return [...MODEL_CATALOG, ...custom.filter((m) => !builtInIds.has(m.id))];
+  }, [data.customModels]);
+
+  const addCustomModel = useCallback(
+    (input: CreateCustomModelInput) => {
+      const cleanId = input.id.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '-');
+      if (!cleanId) return;
+      const spec: ModelSpec = {
+        id: cleanId,
+        provider: input.provider.trim().toLowerCase() || 'custom',
+        displayName: input.displayName.trim() || cleanId,
+        roleHint: 'custom',
+        defaultThinking: 'MEDIUM',
+        supportedThinkingLevels: ['LOW', 'MEDIUM', 'HIGH'],
+        maxContextTokens: Math.max(1024, input.maxContextTokens),
+        maxOutputTokens: 16384,
+        inputPrice1m: Math.max(0, input.inputPrice1m),
+        outputPrice1m: Math.max(0, input.outputPrice1m),
+        cachedInputPrice1m: null,
+        cacheMinTokens: null,
+        notesEn: 'Custom model added by workspace owner.',
+        notesTr: 'Çalışma alanı sahibi tarafından eklenen özel model.',
+        isCustom: true,
+      };
+      setData((prev) => ({
+        ...prev,
+        customModels: [...(prev.customModels ?? []).filter((m) => m.id !== cleanId), spec],
+      }));
+      if (isCloudMode) {
+        runSync(
+          apiCreateCustomModel({
+            id: spec.id,
+            provider: spec.provider,
+            displayName: spec.displayName,
+            inputPrice1m: spec.inputPrice1m,
+            outputPrice1m: spec.outputPrice1m,
+            maxContextTokens: spec.maxContextTokens,
+          }),
+        );
+      }
+    },
+    [isCloudMode, runSync],
+  );
+
+  const deleteCustomModel = useCallback(
+    (modelId: string) => {
+      setData((prev) => ({
+        ...prev,
+        customModels: (prev.customModels ?? []).filter((m) => m.id !== modelId),
+      }));
+      if (isCloudMode) runSync(apiDeleteCustomModel(modelId));
+    },
+    [isCloudMode, runSync],
+  );
+
   const value = useMemo<WorkspaceContextValue>(
     () => ({
       data,
+      allModels,
       user,
       authConfigured,
       isCloudMode,
@@ -443,14 +543,18 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       updateCard,
       deleteCard,
       createPromptVersion,
+      updatePromptEval,
       activatePromptVersion,
       updateGuardrail,
       addCustomGuardrail,
+      addCustomModel,
+      deleteCustomModel,
       importWorkspace,
       resetDemo,
     }),
     [
       data,
+      allModels,
       user,
       authConfigured,
       isCloudMode,
@@ -464,9 +568,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       updateCard,
       deleteCard,
       createPromptVersion,
+      updatePromptEval,
       activatePromptVersion,
       updateGuardrail,
       addCustomGuardrail,
+      addCustomModel,
+      deleteCustomModel,
       importWorkspace,
       resetDemo,
     ],

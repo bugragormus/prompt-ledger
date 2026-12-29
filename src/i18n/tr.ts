@@ -157,6 +157,13 @@ export const tr: TranslationDict = {
     exportBailoCard: 'Bailo JSON İndir',
     snippetTitle: 'Interactions API Kod Parçası',
     snippetDesc: 'Kartın aktif modeli, thinking seviyesi, bayrakları ve prompt’undan üretilen kopyalamaya hazır çağrı.',
+    evalStatus: {
+      untested: 'Test Edilmedi',
+      pass: 'Geçti',
+      fail: 'Başarısız',
+    },
+    evalScorePlaceholder: 'Skor 0–100',
+    evalNotePlaceholder: 'Kısa test notu (ör. 20/20 JSON hatasız)',
   },
   calculator: {
     title: 'Maliyet Hesaplayıcı ve Model Matrisi',
@@ -177,6 +184,12 @@ export const tr: TranslationDict = {
     winnerLabel: 'En Düşük Maliyet',
     inputSpend: 'Girdi',
     outputSpend: 'Çıktı',
+    addCustomModel: 'Özel Model Ekle',
+    customModelId: 'Model ID',
+    customProvider: 'Sağlayıcı',
+    customDisplayName: 'Görünen Ad',
+    customContext: 'Maks. Context Token',
+    customBadge: 'Özel',
   },
   settings: {
     title: 'Ayarlar ve Veri Taşınabilirliği',

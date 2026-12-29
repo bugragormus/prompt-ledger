@@ -1,4 +1,4 @@
-import type { FeatureCard, GuardrailStatus, WorkspaceData } from '../types/domain';
+import type { EvalStatus, FeatureCard, GuardrailStatus, WorkspaceData } from '../types/domain';
 
 export interface AuthUser {
   id: string;
@@ -113,7 +113,16 @@ export async function apiDeleteCard(cardId: string): Promise<void> {
 
 export async function apiCreatePrompt(
   cardId: string,
-  body: { label: string; systemPrompt: string; userTemplate: string; changeNote: string; activate: boolean },
+  body: {
+    label: string;
+    systemPrompt: string;
+    userTemplate: string;
+    changeNote: string;
+    activate: boolean;
+    evalStatus?: EvalStatus;
+    evalScore?: number | null;
+    evalNote?: string;
+  },
 ): Promise<void> {
   const res = await fetch(`/api/cards/${encodeURIComponent(cardId)}/prompts`, {
     method: 'POST',
@@ -122,6 +131,44 @@ export async function apiCreatePrompt(
     body: JSON.stringify(body),
   });
   await assertOk(res, 'Failed to create prompt version');
+}
+
+export async function apiPatchPromptEval(
+  promptId: string,
+  body: { evalStatus: EvalStatus; evalScore: number | null; evalNote: string },
+): Promise<void> {
+  const res = await fetch(`/api/prompts/${encodeURIComponent(promptId)}`, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  await assertOk(res, 'Failed to update prompt eval');
+}
+
+export async function apiCreateCustomModel(body: {
+  id: string;
+  provider: string;
+  displayName: string;
+  inputPrice1m: number;
+  outputPrice1m: number;
+  maxContextTokens: number;
+}): Promise<void> {
+  const res = await fetch('/api/models', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  await assertOk(res, 'Failed to add custom model');
+}
+
+export async function apiDeleteCustomModel(modelId: string): Promise<void> {
+  const res = await fetch(`/api/models/${encodeURIComponent(modelId)}`, {
+    method: 'DELETE',
+    credentials: 'include',
+  });
+  await assertOk(res, 'Failed to delete custom model');
 }
 
 export async function apiActivatePrompt(cardId: string, promptId: string): Promise<void> {

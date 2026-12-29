@@ -35,6 +35,9 @@ export const GuardrailCategorySchema = z.enum([
 ]);
 export type GuardrailCategory = z.infer<typeof GuardrailCategorySchema>;
 
+export const EvalStatusSchema = z.enum(['untested', 'pass', 'fail']);
+export type EvalStatus = z.infer<typeof EvalStatusSchema>;
+
 export const ModelSpecSchema = z.object({
   id: z.string(),
   provider: z.string(),
@@ -50,6 +53,7 @@ export const ModelSpecSchema = z.object({
   cacheMinTokens: z.number().int().positive().nullable(),
   notesEn: z.string(),
   notesTr: z.string(),
+  isCustom: z.boolean().optional(),
 });
 export type ModelSpec = z.infer<typeof ModelSpecSchema>;
 
@@ -62,6 +66,9 @@ export const PromptVersionSchema = z.object({
   userTemplate: z.string(),
   changeNote: z.string(),
   isActive: z.boolean(),
+  evalStatus: EvalStatusSchema.default('untested'),
+  evalScore: z.number().int().min(0).max(100).nullable().default(null),
+  evalNote: z.string().default(''),
   createdAt: z.string(),
 });
 export type PromptVersion = z.infer<typeof PromptVersionSchema>;
@@ -133,5 +140,6 @@ export const WorkspaceDataSchema = z.object({
   cards: z.array(FeatureCardSchema),
   prompts: z.array(PromptVersionSchema),
   guardrails: z.array(FeatureGuardrailSchema),
+  customModels: z.array(ModelSpecSchema).default([]),
 });
 export type WorkspaceData = z.infer<typeof WorkspaceDataSchema>;

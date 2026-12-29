@@ -49,6 +49,22 @@ export const MODEL_CATALOG: ModelSpec[] = [
     notesEn: 'Deep long-horizon worker. Supports background long decode up to 1M tokens. No XHIGH.',
     notesTr: 'Derin uzun soluklu işçi. 1M tokena kadar long decode destekler. XHIGH desteklemez.',
   },
+  {
+    id: 'local-mlx-ollama',
+    provider: 'local',
+    displayName: 'Local (MLX / Ollama)',
+    roleHint: 'worker',
+    defaultThinking: 'MEDIUM',
+    supportedThinkingLevels: ['LOW', 'MEDIUM', 'HIGH'],
+    maxContextTokens: 131_072,
+    maxOutputTokens: 16_384,
+    inputPrice1m: 0.0,
+    outputPrice1m: 0.0,
+    cachedInputPrice1m: null,
+    cacheMinTokens: null,
+    notesEn: 'Zero API cost local inference (MLX, llama.cpp, Ollama) for private drafts or offline tests.',
+    notesTr: 'Gizli taslaklar veya çevrimdışı testler için sıfır API maliyetli yerel çalıştırma (MLX, llama.cpp, Ollama).',
+  },
 ];
 
 export const GUARDRAIL_TEMPLATES: GuardrailTemplate[] = [
@@ -295,6 +311,9 @@ export const INITIAL_DEMO_DATA: WorkspaceData = {
       userTemplate: 'Task:\n{{task}}\n\nContext:\n{{files}}',
       changeNote: 'Initial planner baseline.',
       isActive: false,
+      evalStatus: 'fail',
+      evalScore: 62,
+      evalNote: 'Workers occasionally edited files outside their step.',
       createdAt: '2026-11-12T09:10:00.000Z',
     },
     {
@@ -307,6 +326,9 @@ export const INITIAL_DEMO_DATA: WorkspaceData = {
       userTemplate: 'Task:\n{{task}}\n\nAttached files:\n{{files}}',
       changeNote: 'Added 3–6 step cap, explicit file boundaries, and pass/revise verification rule.',
       isActive: true,
+      evalStatus: 'pass',
+      evalScore: 94,
+      evalNote: '20/20 planning smoke tests stayed inside allowed files.',
       createdAt: '2026-12-18T14:30:00.000Z',
     },
     {
@@ -319,6 +341,9 @@ export const INITIAL_DEMO_DATA: WorkspaceData = {
       userTemplate: 'Do step {{step_number}} of the plan.',
       changeNote: 'Freeform text summary before enforcing JSON schema.',
       isActive: false,
+      evalStatus: 'fail',
+      evalScore: 58,
+      evalNote: 'Parser failed on prose summaries in 4/10 runs.',
       createdAt: '2026-11-15T11:00:00.000Z',
     },
     {
@@ -331,6 +356,9 @@ export const INITIAL_DEMO_DATA: WorkspaceData = {
       userTemplate: 'Plan ID: {{previous_interaction_id}}\nExecute step {{step_number}}.',
       changeNote: 'Enforced JSON output fields and added two-failure circuit breaker.',
       isActive: true,
+      evalStatus: 'pass',
+      evalScore: 96,
+      evalNote: 'Zero JSON parse errors across 50 worker runs.',
       createdAt: '2026-12-20T09:45:00.000Z',
     },
     {
@@ -343,6 +371,9 @@ export const INITIAL_DEMO_DATA: WorkspaceData = {
       userTemplate: 'Target step:\n{{step_description}}\n\nRepository summary:\n{{repo_summary}}',
       changeNote: 'Initial architecture review prompt (read-only analysis).',
       isActive: true,
+      evalStatus: 'untested',
+      evalScore: null,
+      evalNote: 'Blocked by XHIGH config on Carbon.',
       createdAt: '2026-12-22T17:00:00.000Z',
     },
     {
@@ -355,6 +386,9 @@ export const INITIAL_DEMO_DATA: WorkspaceData = {
       userTemplate: 'Subject: {{subject}}\nBody:\n{{body}}',
       changeNote: 'Production routing prompt for low-latency LOW thinking tier.',
       isActive: true,
+      evalStatus: 'pass',
+      evalScore: 91,
+      evalNote: 'Validated on 100 labeled EN/TR tickets.',
       createdAt: '2026-12-02T10:00:00.000Z',
     },
     {
@@ -367,9 +401,13 @@ export const INITIAL_DEMO_DATA: WorkspaceData = {
       userTemplate: 'Handbook:\n{{handbook}}\n\nTicket:\n{{ticket}}',
       changeNote: 'Initial bilingual draft prompt using cached handbook prefix.',
       isActive: true,
+      evalStatus: 'untested',
+      evalScore: null,
+      evalNote: '',
       createdAt: '2026-12-28T09:00:00.000Z',
     },
   ],
+  customModels: [],
   guardrails: [
     {
       id: 'gr-1',

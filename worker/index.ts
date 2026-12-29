@@ -66,6 +66,24 @@ const CreatePromptBody = z.object({
   userTemplate: z.string().max(20000).default(''),
   changeNote: z.string().max(500).default(''),
   activate: z.boolean().default(true),
+  evalStatus: z.enum(['untested', 'pass', 'fail']).default('untested'),
+  evalScore: z.number().int().min(0).max(100).nullable().default(null),
+  evalNote: z.string().max(500).default(''),
+});
+
+const PatchPromptEvalBody = z.object({
+  evalStatus: z.enum(['untested', 'pass', 'fail']),
+  evalScore: z.number().int().min(0).max(100).nullable().optional(),
+  evalNote: z.string().max(500).optional(),
+});
+
+const CreateModelBody = z.object({
+  id: z.string().min(2).max(80).regex(/^[a-z0-9._-]+$/i),
+  provider: z.string().min(1).max(40),
+  displayName: z.string().min(1).max(80),
+  inputPrice1m: z.number().min(0).max(10000),
+  outputPrice1m: z.number().min(0).max(10000),
+  maxContextTokens: z.number().int().positive().default(128000),
 });
 
 const PatchGuardrailBody = z.object({
@@ -273,8 +291,50 @@ app.post('/api/auth/logout', (c) => {
 });
 
 app.get('/api/models', async (c) => {
-  const { results } = await c.env.DB.prepare('SELECT * FROM model_catalog ORDER BY input_price_1m ASC').all();
+  const user = c.get('user');
+  const query = user
+    ? c.env.DB.prepare(
+        'SELECT * FROM model_catalog WHERE is_custom = 0 OR owner_id = ? ORDER BY is_custom ASC, input_price_1m ASC',
+      ).bind(user.id)
+    : c.env.DB.prepare('SELECT * FROM model_catalog WHERE is_custom = 0 ORDER BY input_price_1m ASC');
+  const { results } = await query.all();
   return c.json({ models: results });
+});
+
+app.post('/api/models', async (c) => {
+  const user = requireUser(c);
+  if (!user) return c.json({ error: 'Unauthorized' }, 401);
+  const parsed = CreateModelBody.safeParse(await c.req.json());
+  if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400);
+
+  await c.env.DB.prepare(
+    `INSERT INTO model_catalog
+      (id, provider, display_name, role_hint, default_thinking, supported_thinking_json,
+       max_context_tokens, max_output_tokens, input_price_1m, output_price_1m,
+       cached_input_price_1m, cache_min_tokens, notes_en, notes_tr, owner_id, is_custom)
+     VALUES (?, ?, ?, 'custom', 'MEDIUM', '["LOW","MEDIUM","HIGH"]', ?, 16384, ?, ?, NULL, NULL, '', '', ?, 1)`,
+  )
+    .bind(
+      parsed.data.id,
+      parsed.data.provider,
+      parsed.data.displayName,
+      parsed.data.maxContextTokens,
+      parsed.data.inputPrice1m,
+      parsed.data.outputPrice1m,
+      user.id,
+    )
+    .run();
+
+  return c.json({ ok: true, id: parsed.data.id }, 201);
+});
+
+app.delete('/api/models/:id', async (c) => {
+  const user = requireUser(c);
+  if (!user) return c.json({ error: 'Unauthorized' }, 401);
+  await c.env.DB.prepare('DELETE FROM model_catalog WHERE id = ? AND owner_id = ? AND is_custom = 1')
+    .bind(c.req.param('id'), user.id)
+    .run();
+  return c.json({ ok: true });
 });
 
 function requireUser(c: { get: (k: 'user') => SessionUser | null }): SessionUser | null {
@@ -373,6 +433,9 @@ app.get('/api/workspace', async (c) => {
       userTemplate: pr.user_template,
       changeNote: pr.change_note,
       isActive: Boolean(pr.is_active),
+      evalStatus: pr.eval_status ?? 'untested',
+      evalScore: pr.eval_score === null || pr.eval_score === undefined ? null : Number(pr.eval_score),
+      evalNote: pr.eval_note ?? '',
       createdAt: pr.created_at,
     })),
     guardrails: guardrails.map((gr) => ({
@@ -383,6 +446,27 @@ app.get('/api/workspace', async (c) => {
       status: gr.status,
       note: gr.note,
       checkedAt: gr.checked_at ?? null,
+    })),
+    customModels: (
+      await c.env.DB.prepare('SELECT * FROM model_catalog WHERE is_custom = 1 AND owner_id = ?')
+        .bind(user.id)
+        .all<Record<string, unknown>>()
+    ).results.map((m) => ({
+      id: m.id,
+      provider: m.provider,
+      displayName: m.display_name,
+      roleHint: m.role_hint,
+      defaultThinking: m.default_thinking,
+      supportedThinkingLevels: JSON.parse(String(m.supported_thinking_json || '["LOW","MEDIUM","HIGH"]')),
+      maxContextTokens: Number(m.max_context_tokens),
+      maxOutputTokens: Number(m.max_output_tokens),
+      inputPrice1m: Number(m.input_price_1m),
+      outputPrice1m: Number(m.output_price_1m),
+      cachedInputPrice1m: m.cached_input_price_1m === null ? null : Number(m.cached_input_price_1m),
+      cacheMinTokens: m.cache_min_tokens === null ? null : Number(m.cache_min_tokens),
+      notesEn: m.notes_en ?? '',
+      notesTr: m.notes_tr ?? '',
+      isCustom: true,
     })),
   });
 });
@@ -543,7 +627,7 @@ app.post('/api/cards/:id/prompts', async (c) => {
   }
   statements.push(
     c.env.DB.prepare(
-      'INSERT INTO prompt_versions (id, feature_card_id, version_number, label, system_prompt, user_template, change_note, is_active, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO prompt_versions (id, feature_card_id, version_number, label, system_prompt, user_template, change_note, is_active, eval_status, eval_score, eval_note, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     ).bind(
       id,
       cardId,
@@ -553,12 +637,40 @@ app.post('/api/cards/:id/prompts', async (c) => {
       parsed.data.userTemplate,
       parsed.data.changeNote,
       parsed.data.activate ? 1 : 0,
+      parsed.data.evalStatus,
+      parsed.data.evalScore,
+      parsed.data.evalNote,
       user.id,
       now,
     ),
   );
   await c.env.DB.batch(statements);
   return c.json({ id, versionNumber: nextVer, createdAt: now }, 201);
+});
+
+app.patch('/api/prompts/:promptId', async (c) => {
+  const user = requireUser(c);
+  if (!user) return c.json({ error: 'Unauthorized' }, 401);
+  const promptId = c.req.param('promptId');
+  const owned = await c.env.DB.prepare(
+    `SELECT pv.id FROM prompt_versions pv
+     JOIN feature_cards fc ON pv.feature_card_id = fc.id
+     JOIN projects p ON fc.project_id = p.id
+     WHERE pv.id = ? AND p.owner_id = ?`,
+  )
+    .bind(promptId, user.id)
+    .first();
+  if (!owned) return c.json({ error: 'Prompt not found' }, 404);
+
+  const parsed = PatchPromptEvalBody.safeParse(await c.req.json());
+  if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400);
+
+  await c.env.DB.prepare(
+    'UPDATE prompt_versions SET eval_status = ?, eval_score = ?, eval_note = ? WHERE id = ?',
+  )
+    .bind(parsed.data.evalStatus, parsed.data.evalScore ?? null, parsed.data.evalNote ?? '', promptId)
+    .run();
+  return c.json({ ok: true });
 });
 
 app.post('/api/cards/:id/prompts/:promptId/activate', async (c) => {

@@ -20,8 +20,9 @@ export function getModelById(modelId: string, catalog: ModelSpec[] = MODEL_CATAL
 export function evaluateCardGuardrails(card: FeatureCard, catalog: ModelSpec[] = MODEL_CATALOG): LiveIssue[] {
   const issues: LiveIssue[] = [];
   const model = getModelById(card.modelId, catalog);
+  const isGemini4 = card.modelId.startsWith('gemini-4-');
 
-  if (card.usesThinkingBudget) {
+  if (isGemini4 && card.usesThinkingBudget) {
     issues.push({
       id: 'rule-thinking-budget',
       severity: 'critical',
@@ -31,7 +32,7 @@ export function evaluateCardGuardrails(card: FeatureCard, catalog: ModelSpec[] =
     });
   }
 
-  if (card.thinkingLevel === 'MINIMAL') {
+  if (isGemini4 && card.thinkingLevel === 'MINIMAL') {
     issues.push({
       id: 'rule-minimal-level',
       severity: 'critical',
@@ -41,7 +42,7 @@ export function evaluateCardGuardrails(card: FeatureCard, catalog: ModelSpec[] =
     });
   }
 
-  if (model && card.thinkingLevel !== 'MINIMAL' && !model.supportedThinkingLevels.includes(card.thinkingLevel)) {
+  if (isGemini4 && model && card.thinkingLevel !== 'MINIMAL' && !model.supportedThinkingLevels.includes(card.thinkingLevel)) {
     issues.push({
       id: 'rule-unsupported-thinking',
       severity: 'critical',

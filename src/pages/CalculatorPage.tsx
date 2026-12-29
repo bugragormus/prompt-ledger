@@ -1,11 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ModelBadge } from '../components/Badges';
-import { MODEL_CATALOG } from '../data/seed';
+import { Modal } from '../components/Modal';
+import { useWorkspace } from '../context/WorkspaceContext';
 import { usePreferences } from '../i18n/context';
 import { calculateModelCost, formatUsd } from '../lib/rules';
 
 export function CalculatorPage() {
+  const { allModels, addCustomModel, deleteCustomModel } = useWorkspace();
   const { t, locale, theme } = usePreferences();
 
   const [avgInputTokens, setAvgInputTokens] = useState(12000);
@@ -14,8 +17,32 @@ export function CalculatorPage() {
   const [cacheEnabled, setCacheEnabled] = useState(true);
   const [cacheHitRate, setCacheHitRate] = useState(0.5);
 
+  const [addOpen, setAddOpen] = useState(false);
+  const [mId, setMId] = useState('');
+  const [mProvider, setMProvider] = useState('openai');
+  const [mName, setMName] = useState('');
+  const [mInputPrice, setMInputPrice] = useState(2.5);
+  const [mOutputPrice, setMOutputPrice] = useState(10.0);
+  const [mContext, setMContext] = useState(128000);
+
+  const handleAddModel = (e: FormEvent) => {
+    e.preventDefault();
+    if (!mId.trim()) return;
+    addCustomModel({
+      id: mId,
+      provider: mProvider,
+      displayName: mName || mId,
+      inputPrice1m: mInputPrice,
+      outputPrice1m: mOutputPrice,
+      maxContextTokens: mContext,
+    });
+    setMId('');
+    setMName('');
+    setAddOpen(false);
+  };
+
   const results = useMemo(() => {
-    return MODEL_CATALOG.map((model) =>
+    return allModels.map((model) =>
       calculateModelCost(model, {
         avgInputTokens,
         avgOutputTokens,
@@ -24,7 +51,7 @@ export function CalculatorPage() {
         cacheHitRate,
       }),
     );
-  }, [avgInputTokens, avgOutputTokens, monthlyRequests, cacheEnabled, cacheHitRate]);
+  }, [allModels, avgInputTokens, avgOutputTokens, monthlyRequests, cacheEnabled, cacheHitRate]);
 
   const lowestCostId = useMemo(() => {
     return [...results].sort((a, b) => a.monthlyTotalUsd - b.monthlyTotalUsd)[0]?.modelId;
@@ -32,11 +59,22 @@ export function CalculatorPage() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.calculator.title}</h1>
-        <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
-          {t.calculator.subtitle}
-        </p>
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">{t.calculator.title}</h1>
+          <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
+            {t.calculator.subtitle}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setAddOpen(true)}
+          className="inline-flex items-center justify-center gap-1.5 rounded-md px-3.5 py-2 text-sm font-medium hover:opacity-90"
+          style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
+        >
+          <Plus className="h-4 w-4" />
+          {t.calculator.addCustomModel}
+        </button>
       </div>
 
       {/* Reference Matrix */}
@@ -66,11 +104,32 @@ export function CalculatorPage() {
               </tr>
             </thead>
             <tbody className="divide-y" style={{ borderColor: 'var(--border)' }}>
-              {MODEL_CATALOG.map((model) => (
+              {allModels.map((model) => (
                 <tr key={model.id}>
                   <td className="px-4 py-3.5">
                     <div className="space-y-1">
-                      <ModelBadge modelId={model.id} />
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <ModelBadge modelId={model.id} />
+                        {model.isCustom && (
+                          <span
+                            className="rounded border px-1.5 py-0.5 text-[11px] font-medium"
+                            style={{ borderColor: 'var(--border-strong)', color: 'var(--text-secondary)' }}
+                          >
+                            {t.calculator.customBadge}
+                          </span>
+                        )}
+                        {model.isCustom && (
+                          <button
+                            type="button"
+                            onClick={() => deleteCustomModel(model.id)}
+                            aria-label={t.common.delete}
+                            className="rounded p-0.5 opacity-70 hover:opacity-100"
+                            style={{ color: 'var(--status-risk-fg)' }}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
                       <div className="max-w-xs text-xs" style={{ color: 'var(--text-secondary)' }}>
                         {locale === 'tr' ? model.notesTr : model.notesEn}
                       </div>
@@ -223,6 +282,113 @@ export function CalculatorPage() {
           </div>
         </div>
       </section>
+
+      <Modal open={addOpen} title={t.calculator.addCustomModel} onClose={() => setAddOpen(false)}>
+        <form onSubmit={handleAddModel} className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                {t.calculator.customModelId}
+              </label>
+              <input
+                type="text"
+                required
+                value={mId}
+                onChange={(e) => setMId(e.target.value)}
+                placeholder="e.g. gpt-4o-mini"
+                className="font-mono-tech w-full rounded-md border px-3 py-2 text-sm"
+                style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border)', color: 'var(--text-primary)' }}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="block text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                {t.calculator.customProvider}
+              </label>
+              <input
+                type="text"
+                value={mProvider}
+                onChange={(e) => setMProvider(e.target.value)}
+                placeholder="openai | anthropic | local"
+                className="w-full rounded-md border px-3 py-2 text-sm"
+                style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border)', color: 'var(--text-primary)' }}
+              />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <label className="block text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+              {t.calculator.customDisplayName}
+            </label>
+            <input
+              type="text"
+              value={mName}
+              onChange={(e) => setMName(e.target.value)}
+              placeholder="e.g. GPT-4o Mini"
+              className="w-full rounded-md border px-3 py-2 text-sm"
+              style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border)', color: 'var(--text-primary)' }}
+            />
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div className="space-y-1">
+              <label className="block text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                {t.common.input} ({t.common.per1m})
+              </label>
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                value={mInputPrice}
+                onChange={(e) => setMInputPrice(Number(e.target.value))}
+                className="font-mono-tech w-full rounded-md border px-2.5 py-1.5 text-sm"
+                style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border)', color: 'var(--text-primary)' }}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                {t.common.output} ({t.common.per1m})
+              </label>
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                value={mOutputPrice}
+                onChange={(e) => setMOutputPrice(Number(e.target.value))}
+                className="font-mono-tech w-full rounded-md border px-2.5 py-1.5 text-sm"
+                style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border)', color: 'var(--text-primary)' }}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                {t.calculator.customContext}
+              </label>
+              <input
+                type="number"
+                min={1024}
+                value={mContext}
+                onChange={(e) => setMContext(Number(e.target.value))}
+                className="font-mono-tech w-full rounded-md border px-2.5 py-1.5 text-sm"
+                style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border)', color: 'var(--text-primary)' }}
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setAddOpen(false)}
+              className="rounded-md border px-3.5 py-2 text-sm font-medium"
+              style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}
+            >
+              {t.common.cancel}
+            </button>
+            <button
+              type="submit"
+              className="rounded-md px-3.5 py-2 text-sm font-medium"
+              style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
+            >
+              {t.common.create}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

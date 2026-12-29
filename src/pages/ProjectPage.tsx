@@ -4,7 +4,6 @@ import { ArrowLeft, LayoutGrid, List, Plus, Search, Trash2 } from 'lucide-react'
 import { ModelBadge, RiskPill, StatusBadge, ThinkingBadge } from '../components/Badges';
 import { Modal } from '../components/Modal';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { MODEL_CATALOG } from '../data/seed';
 import { usePreferences } from '../i18n/context';
 import { calculateModelCost, evaluateCardGuardrails, formatUsd, getModelById } from '../lib/rules';
 import type { FeatureStatus, RoleType, ThinkingLevel } from '../types/domain';
@@ -12,7 +11,7 @@ import type { FeatureStatus, RoleType, ThinkingLevel } from '../types/domain';
 export function ProjectPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const { data, createCard, deleteProject } = useWorkspace();
+  const { data, allModels, createCard, deleteProject } = useWorkspace();
   const { t } = usePreferences();
 
   const project = data.projects.find((p) => p.slug === slug);
@@ -24,7 +23,7 @@ export function ProjectPage() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [cardName, setCardName] = useState('');
-  const [modelId, setModelId] = useState(MODEL_CATALOG[0].id);
+  const [modelId, setModelId] = useState('gemini-4-neon');
   const [roleType, setRoleType] = useState<RoleType>('worker');
   const [thinkingLevel, setThinkingLevel] = useState<ThinkingLevel>('HIGH');
   const [avgInput, setAvgInput] = useState(6000);
@@ -40,7 +39,7 @@ export function ProjectPage() {
       .filter((c) => (statusFilter === 'all' ? true : c.status === statusFilter))
       .filter((c) => {
         if (!riskOnly) return true;
-        return evaluateCardGuardrails(c).some((i) => i.severity === 'critical');
+        return evaluateCardGuardrails(c, allModels).some((i) => i.severity === 'critical');
       })
       .filter((c) => {
         if (!query.trim()) return true;
@@ -158,7 +157,7 @@ export function ProjectPage() {
             style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border)', color: 'var(--text-primary)' }}
           >
             <option value="all">{t.project.filterModel}</option>
-            {MODEL_CATALOG.map((m) => (
+            {allModels.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.id}
               </option>
@@ -244,10 +243,10 @@ export function ProjectPage() {
             </thead>
             <tbody className="divide-y" style={{ borderColor: 'var(--border)' }}>
               {cards.map((card) => {
-                const model = getModelById(card.modelId);
+                const model = getModelById(card.modelId, allModels);
                 const cost = model ? calculateModelCost(model, card).monthlyTotalUsd : 0;
                 const activePrompt = data.prompts.find((p) => p.featureCardId === card.id && p.isActive);
-                const liveIssues = evaluateCardGuardrails(card);
+                const liveIssues = evaluateCardGuardrails(card, allModels);
                 const criticalCount = liveIssues.filter((i) => i.severity === 'critical').length;
                 const invalidThinking = liveIssues.some(
                   (i) => i.id === 'rule-unsupported-thinking' || i.id === 'rule-minimal-level',
@@ -299,9 +298,9 @@ export function ProjectPage() {
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {cards.map((card) => {
-            const model = getModelById(card.modelId);
+            const model = getModelById(card.modelId, allModels);
             const cost = model ? calculateModelCost(model, card).monthlyTotalUsd : 0;
-            const liveIssues = evaluateCardGuardrails(card);
+            const liveIssues = evaluateCardGuardrails(card, allModels);
             const criticalCount = liveIssues.filter((i) => i.severity === 'critical').length;
             const invalidThinking = liveIssues.some(
               (i) => i.id === 'rule-unsupported-thinking' || i.id === 'rule-minimal-level',
@@ -374,7 +373,7 @@ export function ProjectPage() {
                 className="font-mono-tech w-full rounded-md border px-3 py-2 text-sm"
                 style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border)', color: 'var(--text-primary)' }}
               >
-                {MODEL_CATALOG.map((m) => (
+                {allModels.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.id}
                   </option>

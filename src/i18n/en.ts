@@ -155,6 +155,13 @@ export const en = {
     exportBailoCard: 'Export Bailo JSON',
     snippetTitle: 'Interactions API Snippet',
     snippetDesc: 'Copy-ready call generated from this card’s live model, thinking level, flags, and active prompt.',
+    evalStatus: {
+      untested: 'Untested',
+      pass: 'Pass',
+      fail: 'Fail',
+    },
+    evalScorePlaceholder: 'Score 0–100',
+    evalNotePlaceholder: 'Quick test note (e.g. 20/20 JSON valid)',
   },
   calculator: {
     title: 'Cost Calculator & Model Matrix',
@@ -175,6 +182,12 @@ export const en = {
     winnerLabel: 'Lowest Cost',
     inputSpend: 'Input',
     outputSpend: 'Output',
+    addCustomModel: 'Add Custom Model',
+    customModelId: 'Model ID',
+    customProvider: 'Provider',
+    customDisplayName: 'Display Name',
+    customContext: 'Max Context Tokens',
+    customBadge: 'Custom',
   },
   settings: {
     title: 'Settings & Data Portability',

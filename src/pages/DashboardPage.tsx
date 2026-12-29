@@ -8,7 +8,7 @@ import { usePreferences } from '../i18n/context';
 import { calculateModelCost, evaluateCardGuardrails, formatUsd, getModelById } from '../lib/rules';
 
 export function DashboardPage() {
-  const { data, createProject, isCloudMode, importDemoToCloud } = useWorkspace();
+  const { data, allModels, createProject, isCloudMode, importDemoToCloud } = useWorkspace();
   const { t, locale } = usePreferences();
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -31,12 +31,12 @@ export function DashboardPage() {
     }> = [];
 
     for (const card of data.cards) {
-      const model = getModelById(card.modelId);
+      const model = getModelById(card.modelId, allModels);
       if (model) {
         monthlyTotal += calculateModelCost(model, card).monthlyTotalUsd;
       }
       const project = data.projects.find((p) => p.id === card.projectId);
-      const issues = evaluateCardGuardrails(card).filter((i) => i.severity === 'critical');
+      const issues = evaluateCardGuardrails(card, allModels).filter((i) => i.severity === 'critical');
       for (const issue of issues) {
         if (!project) continue;
         criticalRisks.push({
@@ -58,7 +58,7 @@ export function DashboardPage() {
       monthlyTotal,
       criticalRisks,
     };
-  }, [data, locale]);
+  }, [data, allModels, locale]);
 
   const handleCreate = (e: FormEvent) => {
     e.preventDefault();
@@ -228,11 +228,11 @@ export function DashboardPage() {
           {data.projects.map((project) => {
             const cards = data.cards.filter((c) => c.projectId === project.id);
             const projectCost = cards.reduce((sum, c) => {
-              const model = getModelById(c.modelId);
+              const model = getModelById(c.modelId, allModels);
               return sum + (model ? calculateModelCost(model, c).monthlyTotalUsd : 0);
             }, 0);
             const riskCount = cards.reduce(
-              (sum, c) => sum + evaluateCardGuardrails(c).filter((i) => i.severity === 'critical').length,
+              (sum, c) => sum + evaluateCardGuardrails(c, allModels).filter((i) => i.severity === 'critical').length,
               0,
             );
             const distinctModels = Array.from(new Set(cards.map((c) => c.modelId)));

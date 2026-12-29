@@ -6,12 +6,12 @@ import { GuardrailStatusIcon, ModelBadge, StatusBadge, ThinkingBadge } from '../
 import { DiffViewer } from '../components/DiffViewer';
 import { Modal } from '../components/Modal';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { GUARDRAIL_TEMPLATES, MODEL_CATALOG } from '../data/seed';
+import { GUARDRAIL_TEMPLATES } from '../data/seed';
 import { usePreferences } from '../i18n/context';
 import { buildBailoCardExport } from '../lib/bailoExport';
 import { calculateModelCost, evaluateCardGuardrails, formatUsd, getModelById } from '../lib/rules';
 import { buildPythonSnippet, buildTypeScriptSnippet } from '../lib/snippets';
-import type { FeatureStatus, GuardrailStatus, RoleType, ThinkingLevel } from '../types/domain';
+import type { EvalStatus, FeatureStatus, GuardrailStatus, RoleType, ThinkingLevel } from '../types/domain';
 
 type TabKey = 'overview' | 'prompts' | 'guardrails' | 'cost';
 
@@ -20,9 +20,11 @@ export function CardDetailPage() {
   const navigate = useNavigate();
   const {
     data,
+    allModels,
     updateCard,
     deleteCard,
     createPromptVersion,
+    updatePromptEval,
     activatePromptVersion,
     updateGuardrail,
     addCustomGuardrail,
@@ -61,12 +63,12 @@ export function CardDetailPage() {
     return data.guardrails.filter((g) => g.featureCardId === card.id);
   }, [data.guardrails, card]);
 
-  const liveIssues = useMemo(() => (card ? evaluateCardGuardrails(card) : []), [card]);
+  const liveIssues = useMemo(() => (card ? evaluateCardGuardrails(card, allModels) : []), [card, allModels]);
   const invalidThinking = liveIssues.some(
     (i) => i.id === 'rule-unsupported-thinking' || i.id === 'rule-minimal-level',
   );
 
-  const currentModel = card ? getModelById(card.modelId) : undefined;
+  const currentModel = card ? getModelById(card.modelId, allModels) : undefined;
   const currentCost = useMemo(() => {
     if (!card || !currentModel) return null;
     return calculateModelCost(currentModel, card);
@@ -74,8 +76,8 @@ export function CardDetailPage() {
 
   const comparison = useMemo(() => {
     if (!card) return [];
-    return MODEL_CATALOG.map((model) => calculateModelCost(model, card));
-  }, [card]);
+    return allModels.map((model) => calculateModelCost(model, card));
+  }, [card, allModels]);
 
   if (!project || !card) {
     return (
@@ -279,7 +281,7 @@ export function CardDetailPage() {
                     className="font-mono-tech w-full rounded-md border px-3 py-2 text-sm"
                     style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border)', color: 'var(--text-primary)' }}
                   >
-                    {MODEL_CATALOG.map((m) => (
+                    {allModels.map((m) => (
                       <option key={m.id} value={m.id}>
                         {m.id}
                       </option>
@@ -518,40 +520,117 @@ export function CardDetailPage() {
 
           <div className="divide-y rounded-lg border" style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border)' }}>
             {[...cardPrompts].reverse().map((p) => (
-              <div key={p.id} className="flex flex-col justify-between gap-3 px-5 py-4 sm:flex-row sm:items-center">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono-tech text-sm font-semibold">v{p.versionNumber}</span>
-                    <span className="font-mono-tech text-xs" style={{ color: 'var(--text-secondary)' }}>
-                      {p.label}
-                    </span>
-                    {p.isActive && (
-                      <span
-                        className="rounded-full border px-2 py-0.5 text-xs font-medium"
-                        style={{
-                          backgroundColor: 'var(--status-prod-bg)',
-                          color: 'var(--status-prod-fg)',
-                          borderColor: 'var(--status-prod-border)',
-                        }}
-                      >
-                        {t.common.active}
+              <div key={p.id} className="space-y-3 px-5 py-4">
+                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono-tech text-sm font-semibold">v{p.versionNumber}</span>
+                      <span className="font-mono-tech text-xs" style={{ color: 'var(--text-secondary)' }}>
+                        {p.label}
                       </span>
-                    )}
+                      {p.isActive && (
+                        <span
+                          className="rounded-full border px-2 py-0.5 text-xs font-medium"
+                          style={{
+                            backgroundColor: 'var(--status-prod-bg)',
+                            color: 'var(--status-prod-fg)',
+                            borderColor: 'var(--status-prod-border)',
+                          }}
+                        >
+                          {t.common.active}
+                        </span>
+                      )}
+                      <span
+                        className="font-mono-tech rounded border px-2 py-0.5 text-xs font-medium"
+                        style={
+                          p.evalStatus === 'pass'
+                            ? {
+                                backgroundColor: 'var(--status-prod-bg)',
+                                color: 'var(--status-prod-fg)',
+                                borderColor: 'var(--status-prod-border)',
+                              }
+                            : p.evalStatus === 'fail'
+                              ? {
+                                  backgroundColor: 'var(--status-risk-bg)',
+                                  color: 'var(--status-risk-fg)',
+                                  borderColor: 'var(--status-risk-border)',
+                                }
+                              : {
+                                  backgroundColor: 'var(--bg-subtle)',
+                                  color: 'var(--text-muted)',
+                                  borderColor: 'var(--border)',
+                                }
+                        }
+                      >
+                        {t.card.evalStatus[p.evalStatus]}
+                        {p.evalScore !== null ? ` · ${p.evalScore}/100` : ''}
+                      </span>
+                    </div>
+                    <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                      {p.changeNote || '—'}
+                    </p>
                   </div>
-                  <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                    {p.changeNote || '—'}
-                  </p>
+                  {!p.isActive && (
+                    <button
+                      type="button"
+                      onClick={() => activatePromptVersion(card.id, p.id)}
+                      className="self-start rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-[var(--bg-subtle)] sm:self-center"
+                      style={{ borderColor: 'var(--border-strong)' }}
+                    >
+                      {t.common.activate}
+                    </button>
+                  )}
                 </div>
-                {!p.isActive && (
-                  <button
-                    type="button"
-                    onClick={() => activatePromptVersion(card.id, p.id)}
-                    className="self-start rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-[var(--bg-subtle)] sm:self-center"
-                    style={{ borderColor: 'var(--border-strong)' }}
+
+                {/* Inline lightweight eval snapshot */}
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <select
+                    value={p.evalStatus}
+                    onChange={(e) =>
+                      updatePromptEval(p.id, {
+                        evalStatus: e.target.value as EvalStatus,
+                        evalScore: p.evalScore,
+                        evalNote: p.evalNote,
+                      })
+                    }
+                    className="rounded-md border px-2 py-1 text-xs"
+                    style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border)', color: 'var(--text-primary)' }}
                   >
-                    {t.common.activate}
-                  </button>
-                )}
+                    <option value="untested">{t.card.evalStatus.untested}</option>
+                    <option value="pass">{t.card.evalStatus.pass}</option>
+                    <option value="fail">{t.card.evalStatus.fail}</option>
+                  </select>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={p.evalScore ?? ''}
+                    placeholder={t.card.evalScorePlaceholder}
+                    onChange={(e) =>
+                      updatePromptEval(p.id, {
+                        evalStatus: p.evalStatus,
+                        evalScore: e.target.value === '' ? null : Math.min(100, Math.max(0, Number(e.target.value))),
+                        evalNote: p.evalNote,
+                      })
+                    }
+                    className="font-mono-tech w-24 rounded-md border px-2 py-1 text-xs"
+                    style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border)', color: 'var(--text-primary)' }}
+                  />
+                  <input
+                    type="text"
+                    value={p.evalNote}
+                    placeholder={t.card.evalNotePlaceholder}
+                    onChange={(e) =>
+                      updatePromptEval(p.id, {
+                        evalStatus: p.evalStatus,
+                        evalScore: p.evalScore,
+                        evalNote: e.target.value,
+                      })
+                    }
+                    className="min-w-[180px] flex-1 rounded-md border px-2.5 py-1 text-xs"
+                    style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border)', color: 'var(--text-primary)' }}
+                  />
+                </div>
               </div>
             ))}
           </div>
@@ -574,7 +653,7 @@ export function CardDetailPage() {
                     >
                       {cardPrompts.map((p) => (
                         <option key={p.id} value={p.id}>
-                          v{p.versionNumber} · {p.label}
+                          v{p.versionNumber} · {p.label}{p.evalScore !== null ? ` (${p.evalScore})` : ''}
                         </option>
                       ))}
                     </select>
@@ -589,7 +668,7 @@ export function CardDetailPage() {
                     >
                       {cardPrompts.map((p) => (
                         <option key={p.id} value={p.id}>
-                          v{p.versionNumber} · {p.label}
+                          v{p.versionNumber} · {p.label}{p.evalScore !== null ? ` (${p.evalScore})` : ''}
                         </option>
                       ))}
                     </select>
