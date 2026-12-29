@@ -1,5 +1,20 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { GUARDRAIL_TEMPLATES, MODEL_CATALOG } from '../data/seed';
+import {
+  apiActivatePrompt,
+  apiAddCustomGuardrail,
+  apiCreateCard,
+  apiCreateProject,
+  apiCreatePrompt,
+  apiDeleteCard,
+  apiDeleteProject,
+  apiFetchWorkspace,
+  apiLogout,
+  apiPatchCard,
+  apiPatchGuardrail,
+  fetchAuthMe,
+  type AuthUser,
+} from '../lib/api';
 import { slugify } from '../lib/rules';
 import { loadWorkspace, resetWorkspace, saveWorkspace } from '../lib/storage';
 import type {
@@ -42,6 +57,10 @@ interface CreatePromptInput {
 
 interface WorkspaceContextValue {
   data: WorkspaceData;
+  user: AuthUser | null;
+  authConfigured: boolean;
+  isCloudMode: boolean;
+  signOut: () => Promise<void>;
   createProject: (input: CreateProjectInput) => Project;
   deleteProject: (projectId: string) => void;
   createCard: (input: CreateCardInput) => FeatureCard;
@@ -67,10 +86,39 @@ function uniqueSlug(existingSlugs: string[], base: string): string {
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<WorkspaceData>(() => loadWorkspace());
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [authConfigured, setAuthConfigured] = useState(false);
+
+  const isCloudMode = Boolean(user);
 
   useEffect(() => {
-    saveWorkspace(data);
-  }, [data]);
+    let active = true;
+    (async () => {
+      const me = await fetchAuthMe();
+      if (!active || !me) return;
+      setAuthConfigured(me.authConfigured);
+      if (me.user) {
+        setUser(me.user);
+        const cloud = await apiFetchWorkspace();
+        if (active && cloud && cloud.projects.length > 0) {
+          setData(cloud);
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isCloudMode) saveWorkspace(data);
+  }, [data, isCloudMode]);
+
+  const signOut = useCallback(async () => {
+    await apiLogout();
+    setUser(null);
+    setData(loadWorkspace());
+  }, []);
 
   const createProject = useCallback((input: CreateProjectInput): Project => {
     const now = new Date().toISOString();
@@ -91,8 +139,17 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       ...prev,
       projects: [project, ...prev.projects],
     }));
+    if (isCloudMode) {
+      void apiCreateProject({
+        id: project.id,
+        name: project.name,
+        slug: project.slug,
+        description: project.description,
+        tags: project.tags,
+      });
+    }
     return project;
-  }, [data.projects]);
+  }, [data.projects, isCloudMode]);
 
   const deleteProject = useCallback((projectId: string) => {
     setData((prev) => {
@@ -105,7 +162,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         guardrails: prev.guardrails.filter((g) => !cardIds.has(g.featureCardId)),
       };
     });
-  }, []);
+    if (isCloudMode) void apiDeleteProject(projectId);
+  }, [isCloudMode]);
 
   const createCard = useCallback((input: CreateCardInput): FeatureCard => {
     const now = new Date().toISOString();
@@ -170,9 +228,23 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       prompts: [...prev.prompts, initialPrompt],
       guardrails: [...prev.guardrails, ...starterGuardrails],
     }));
+    if (isCloudMode) {
+      void apiCreateCard(card.projectId, {
+        id: card.id,
+        modelId: card.modelId,
+        name: card.name,
+        slug: card.slug,
+        roleType: card.roleType,
+        thinkingLevel: card.thinkingLevel,
+        avgInputTokens: card.avgInputTokens,
+        avgOutputTokens: card.avgOutputTokens,
+        monthlyRequests: card.monthlyRequests,
+        ownerName: card.ownerName,
+      });
+    }
 
     return card;
-  }, [data.cards]);
+  }, [data.cards, isCloudMode]);
 
   const updateCard = useCallback((cardId: string, patch: Partial<FeatureCard>) => {
     const now = new Date().toISOString();
@@ -180,7 +252,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       ...prev,
       cards: prev.cards.map((c) => (c.id === cardId ? { ...c, ...patch, updatedAt: now } : c)),
     }));
-  }, []);
+    if (isCloudMode) void apiPatchCard(cardId, patch);
+  }, [isCloudMode]);
 
   const deleteCard = useCallback((cardId: string) => {
     setData((prev) => ({
@@ -189,7 +262,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       prompts: prev.prompts.filter((p) => p.featureCardId !== cardId),
       guardrails: prev.guardrails.filter((g) => g.featureCardId !== cardId),
     }));
-  }, []);
+    if (isCloudMode) void apiDeleteCard(cardId);
+  }, [isCloudMode]);
 
   const createPromptVersion = useCallback(
     (input: CreatePromptInput): PromptVersion => {
@@ -220,10 +294,19 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         ],
         cards: prev.cards.map((c) => (c.id === input.featureCardId ? { ...c, updatedAt: now } : c)),
       }));
+      if (isCloudMode) {
+        void apiCreatePrompt(input.featureCardId, {
+          label: prompt.label,
+          systemPrompt: prompt.systemPrompt,
+          userTemplate: prompt.userTemplate,
+          changeNote: prompt.changeNote,
+          activate: shouldActivate,
+        });
+      }
 
       return prompt;
     },
-    [data.prompts],
+    [data.prompts, isCloudMode],
   );
 
   const activatePromptVersion = useCallback((cardId: string, promptId: string) => {
@@ -235,7 +318,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       ),
       cards: prev.cards.map((c) => (c.id === cardId ? { ...c, updatedAt: now } : c)),
     }));
-  }, []);
+    if (isCloudMode) void apiActivatePrompt(cardId, promptId);
+  }, [isCloudMode]);
 
   const updateGuardrail = useCallback((guardrailId: string, status: GuardrailStatus, note?: string) => {
     const now = new Date().toISOString();
@@ -252,7 +336,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           : g,
       ),
     }));
-  }, []);
+    if (isCloudMode) void apiPatchGuardrail(guardrailId, status, note);
+  }, [isCloudMode]);
 
   const addCustomGuardrail = useCallback((cardId: string, title: string) => {
     const clean = title.trim();
@@ -270,7 +355,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       ...prev,
       guardrails: [...prev.guardrails, item],
     }));
-  }, []);
+    if (isCloudMode) void apiAddCustomGuardrail(cardId, clean);
+  }, [isCloudMode]);
 
   const importWorkspace = useCallback((next: WorkspaceData) => {
     setData(next);
@@ -283,6 +369,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const value = useMemo<WorkspaceContextValue>(
     () => ({
       data,
+      user,
+      authConfigured,
+      isCloudMode,
+      signOut,
       createProject,
       deleteProject,
       createCard,
@@ -297,6 +387,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }),
     [
       data,
+      user,
+      authConfigured,
+      isCloudMode,
+      signOut,
       createProject,
       deleteProject,
       createCard,

@@ -17,7 +17,7 @@ import { usePreferences } from '../i18n/context';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { t, locale, setLocale, theme, toggleTheme } = usePreferences();
-  const { data } = useWorkspace();
+  const { data, user, authConfigured, isCloudMode, signOut } = useWorkspace();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -178,16 +178,18 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span
               className="inline-flex items-center rounded border px-2 py-0.5 text-xs font-medium whitespace-nowrap"
               style={{
-                backgroundColor: 'var(--bg-subtle)',
-                borderColor: 'var(--border)',
-                color: 'var(--text-secondary)',
+                backgroundColor: isCloudMode ? 'var(--status-prod-bg)' : 'var(--bg-subtle)',
+                borderColor: isCloudMode ? 'var(--status-prod-border)' : 'var(--border)',
+                color: isCloudMode ? 'var(--status-prod-fg)' : 'var(--text-secondary)',
               }}
             >
-              {t.brand.demoBadge}
+              {isCloudMode ? t.brand.cloudSynced : t.brand.demoBadge}
             </span>
-            <span className="hidden truncate text-xs sm:inline" style={{ color: 'var(--text-muted)' }}>
-              {t.brand.demoBanner}
-            </span>
+            {!isCloudMode && (
+              <span className="hidden truncate text-xs sm:inline" style={{ color: 'var(--text-muted)' }}>
+                {t.brand.demoBanner}
+              </span>
+            )}
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
@@ -235,6 +237,35 @@ export function AppShell({ children }: { children: ReactNode }) {
               {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
               <span className="hidden sm:inline">{theme === 'dark' ? t.nav.lightMode : t.nav.darkMode}</span>
             </button>
+
+            {user ? (
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium"
+                style={{
+                  backgroundColor: 'var(--bg-subtle)',
+                  borderColor: 'var(--border)',
+                  color: 'var(--text-primary)',
+                }}
+                title={t.brand.signOut}
+              >
+                <span className="font-mono-tech">@{user.username}</span>
+                <span className="hidden sm:inline" style={{ color: 'var(--text-muted)' }}>
+                  · {t.brand.signOut}
+                </span>
+              </button>
+            ) : (
+              authConfigured && (
+                <a
+                  href="/api/auth/github"
+                  className="inline-flex items-center rounded-md px-2.5 py-1.5 text-xs font-medium hover:opacity-90"
+                  style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
+                >
+                  {t.brand.signInGitHub}
+                </a>
+              )
+            )}
           </div>
         </header>
 

@@ -11,9 +11,9 @@ Legend: `[ ]` pending · `[/]` in progress · `[x]` done
 - [x] Initial commit & push to `main`
 
 ## Phase 1 — Design System, Layout & i18n
-- [x] Implement Light/Dark CSS variable theme + toggle (zero-slop tokens)
+- [x] Implement Light/Dark CSS variable theme + toggle (zero-slop tokens, IBM Plex Sans + JetBrains Mono)
 - [x] Implement type-safe EN (primary) / TR (secondary) i18n provider + header switcher
-- [x] Build clean app shell (top bar, sidebar, mobile drawer, breadcrumbs)
+- [x] Build clean app shell (top bar, sidebar, mobile drawer, breadcrumbs, auth status)
 - [ ] Visually calibrate tokens against `bugragormus.dev` / `oncue` / `indistock` / `taketrace`
 
 ## Phase 2 — Core Domain, Seed Data & Rules
@@ -35,13 +35,15 @@ Legend: `[ ]` pending · `[/]` in progress · `[x]` done
 - [x] Settings (`/settings`) — EN/TR, Light/Dark, Export/Import JSON, Reset Demo
 
 ## Phase 4 — Cloudflare D1 & GitHub OAuth
-- [ ] Create D1 database + `migrations/0001_init.sql` + `seed.sql`
-- [ ] Build Hono Worker (`/api/*`) + `zod` validation + parameterized D1 queries
-- [ ] Wire GitHub OAuth + HMAC-signed `HttpOnly` session cookie
-- [ ] Connect frontend API repository mode when authenticated
+- [x] Add `wrangler.jsonc` (observability + traces enabled, SPA static assets, D1 binding)
+- [x] Write `migrations/0001_init.sql` & `migrations/seed.sql`
+- [x] Build Hono Worker (`/api/*`) with `zod` validation & parameterized D1 queries
+- [x] Implement GitHub OAuth + CSRF state cookie + HMAC-SHA256 `HttpOnly` session cookie
+- [x] Wire frontend cloud sync API client (`src/lib/api.ts`) + auth button in `AppShell`
 
 ## Phase 5 — QA & Deployment
 - [x] Unit tests (`vitest`) for cost calculator, guardrail rules, slugify, JSON round-trip (9/9 passing)
-- [x] `npm run typecheck` + `npm run build` clean pass
-- [ ] Visual & screen-recording readability check in browser (Light/Dark, EN/TR)
+- [x] `npm run typecheck` (frontend + worker) & `npm run build` clean pass
+- [ ] Provision remote D1 DB (`wrangler d1 create`), apply migration & seed, set GitHub OAuth secrets
+- [ ] Visual & end-to-end test pass (deferred until after deployment per owner instruction)
 - [ ] Deploy to `ledger.bugragormus.dev` via Cloudflare Workers & verify live

@@ -5,7 +5,10 @@ export const en = {
     inspiredBy: 'Inspired by GCHQ Bailo',
     demoBadge: 'Demo Sandbox',
     demoBanner:
-      'Viewing populated demo data. Changes are saved locally in your browser. GitHub cloud sync arrives with Phase 4.',
+      'Viewing populated demo data. Changes are saved locally in your browser. Sign in with GitHub for D1 cloud sync.',
+    cloudSynced: 'Cloud Synced (D1)',
+    signInGitHub: 'Sign in with GitHub',
+    signOut: 'Sign out',
   },
   nav: {
     overview: 'Overview',

@@ -7,7 +7,10 @@ export const tr: TranslationDict = {
     inspiredBy: 'GCHQ Bailo’dan ilham alınmıştır',
     demoBadge: 'Demo Sandbox',
     demoBanner:
-      'Hazır demo verisi gösteriliyor. Yaptığınız değişiklikler tarayıcınızda yerel olarak saklanır. GitHub bulut senkronizasyonu Faz 4’te eklenecek.',
+      'Hazır demo verisi gösteriliyor. Değişiklikler tarayıcınızda yerel saklanır. D1 bulut senkronizasyonu için GitHub ile giriş yapın.',
+    cloudSynced: 'Bulut Senkron (D1)',
+    signInGitHub: 'GitHub ile Giriş',
+    signOut: 'Çıkış Yap',
   },
   nav: {
     overview: 'Genel Bakış',
