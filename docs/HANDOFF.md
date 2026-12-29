@@ -6,17 +6,26 @@
 2026-12-29
 
 ## Current State
-- **Phase:** Phase 0 — Foundation & Documentation
-- **GitHub Repo:** `https://github.com/bugragormus/prompt-ledger` (Public, created)
+- **Phase:** Phases 0–3 complete (frontend SPA + demo/sandbox mode working locally).
+- **GitHub Repo:** `https://github.com/bugragormus/prompt-ledger` (Public, MIT)
 - **Live Domain Target:** `https://ledger.bugragormus.dev`
-- **Architecture Locked:** Cloudflare Workers Static Assets + Hono API + **Cloudflare D1 (SQLite)** + GitHub OAuth (Supabase skipped due to free-tier project slot limit).
-- **Documentation:** Core `.md` files created (`AGENTS.md`, `README.md`, `docs/SPEC.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `docs/DECISIONS.md`, `docs/TASKS.md`, `docs/HANDOFF.md`, `CONTRIBUTING.md`, `LICENSE`).
+- **Verification:**
+  - `npm run typecheck` → pass (0 errors)
+  - `npm run test` → 9/9 passing (`src/lib/rules.test.ts`)
+  - `npm run build` → pass (`dist/` built in ~1.4s)
+- **What's Working:**
+  - Zero-login demo workspace with 2 projects, 5 AI feature cards, versioned prompts, and an intentional HTTP 400 demo warning (`gemini-4-carbon` + `XHIGH`).
+  - Full CRUD in `localStorage` sandbox mode (Projects, Feature Cards, Prompt Versions, Custom Guardrails).
+  - Unified & Side-by-Side prompt diff viewer + one-click Activate.
+  - Live Gemini 4 HTTP 400 rule evaluator & cost calculator with cache savings simulation + Recharts comparison charts.
+  - Type-safe EN (primary) / TR (secondary) switching & crisp Light/Dark mode.
+  - JSON Export/Import & Reset Demo.
 
 ## Exact Next Step
-1. Scaffold Vite + React 19 + TypeScript + Tailwind CSS v4 inside `/Users/bugragormus/Desktop/business/Bailo`.
-2. Commit and push Phase 0 to `origin main`.
-3. Begin **Phase 1** (design tokens, EN/TR i18n, layout shell) — optionally inspect `bugragormus.dev` / `oncue` / `indistock` / `taketrace` visually before locking final CSS tokens.
+1. Start local dev server (`npm run dev`) and inspect UI visually in browser (Light/Dark, EN/TR, mobile width). Optionally refine tokens to match `bugragormus.dev` / `oncue` / `indistock` / `taketrace`.
+2. Enter **Phase 4**: create Cloudflare D1 schema (`migrations/0001_init.sql`), `wrangler.jsonc`, Hono Worker API (`/api/*`), and GitHub OAuth.
+3. Enter **Phase 5**: deploy to `ledger.bugragormus.dev` via Cloudflare Workers and verify live.
 
 ## Open Questions / Notes
-- Need GitHub OAuth App credentials (`GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`) only when entering **Phase 4** (demo/sandbox mode works without them).
-- Cloudflare D1 database binding and DNS route for `ledger.bugragormus.dev` will be configured in **Phase 4 / Phase 5**.
+- GitHub OAuth App (`GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`) will be needed when wiring Phase 4 auth.
+- Note: `recharts` 2.x emits a benign deprecation warning during `npm install` and produces an 836 kB main bundle; consider code-splitting charts with `React.lazy` in Phase 5.
