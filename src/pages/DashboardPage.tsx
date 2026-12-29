@@ -8,10 +8,11 @@ import { usePreferences } from '../i18n/context';
 import { calculateModelCost, evaluateCardGuardrails, formatUsd, getModelById } from '../lib/rules';
 
 export function DashboardPage() {
-  const { data, createProject } = useWorkspace();
+  const { data, createProject, isCloudMode, importDemoToCloud } = useWorkspace();
   const { t, locale } = usePreferences();
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [importingDemo, setImportingDemo] = useState(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [tagsText, setTagsText] = useState('');
@@ -93,6 +94,37 @@ export function DashboardPage() {
           {t.nav.newProject}
         </button>
       </div>
+
+      {/* Empty Cloud Workspace CTA */}
+      {isCloudMode && data.projects.length === 0 && (
+        <section
+          className="flex flex-col justify-between gap-4 rounded-lg border p-5 sm:flex-row sm:items-center"
+          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-strong)' }}
+        >
+          <div className="space-y-1">
+            <h2 className="text-sm font-semibold">{t.dashboard.emptyCloudTitle}</h2>
+            <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+              {t.dashboard.emptyCloudDesc}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={importingDemo}
+            onClick={async () => {
+              setImportingDemo(true);
+              try {
+                await importDemoToCloud();
+              } finally {
+                setImportingDemo(false);
+              }
+            }}
+            className="inline-flex shrink-0 items-center justify-center rounded-md px-3.5 py-2 text-sm font-medium disabled:opacity-60"
+            style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
+          >
+            {importingDemo ? t.dashboard.importingDemo : t.dashboard.importDemoBtn}
+          </button>
+        </section>
+      )}
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

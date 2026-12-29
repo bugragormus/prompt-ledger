@@ -19,7 +19,7 @@ import { usePreferences } from '../i18n/context';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { t, locale, setLocale, theme, toggleTheme } = usePreferences();
-  const { data, user, authConfigured, isCloudMode, signOut } = useWorkspace();
+  const { data, user, authConfigured, isCloudMode, signOut, syncToast, dismissToast } = useWorkspace();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -309,6 +309,39 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+
+      {syncToast && (
+        <div
+          role="alert"
+          className="fixed right-4 bottom-4 z-50 flex max-w-sm items-center gap-3 rounded-lg border px-4 py-3 text-sm"
+          style={
+            syncToast.type === 'error'
+              ? {
+                  backgroundColor: 'var(--status-risk-bg)',
+                  borderColor: 'var(--status-risk-border)',
+                  color: 'var(--status-risk-fg)',
+                }
+              : {
+                  backgroundColor: 'var(--status-prod-bg)',
+                  borderColor: 'var(--status-prod-border)',
+                  color: 'var(--status-prod-fg)',
+                }
+          }
+        >
+          <span className="min-w-0 flex-1 break-words">
+            {syncToast.type === 'error' ? `${t.dashboard.syncErrorPrefix} ` : ''}
+            {syncToast.message}
+          </span>
+          <button
+            type="button"
+            onClick={dismissToast}
+            aria-label={t.common.close}
+            className="shrink-0 opacity-75 hover:opacity-100"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

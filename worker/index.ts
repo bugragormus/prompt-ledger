@@ -77,6 +77,64 @@ const CreateGuardrailBody = z.object({
   customTitle: z.string().min(1).max(200),
 });
 
+const ImportWorkspaceBody = z.object({
+  projects: z.array(
+    z.object({
+      id: z.string().min(1).max(80),
+      name: z.string().min(1).max(120),
+      slug: z.string().min(1).max(120),
+      description: z.string().max(1000),
+      tags: z.array(z.string().max(40)).max(20),
+    }),
+  ).max(50),
+  cards: z.array(
+    z.object({
+      id: z.string().min(1).max(80),
+      projectId: z.string().min(1).max(80),
+      modelId: z.string().min(1).max(80),
+      name: z.string().min(1).max(120),
+      slug: z.string().min(1).max(120),
+      roleType: z.enum(['planner', 'worker', 'deep_job', 'router', 'classifier', 'custom']),
+      thinkingLevel: z.enum(['LOW', 'MEDIUM', 'HIGH', 'XHIGH', 'MINIMAL']),
+      usesThinkingBudget: z.boolean().default(false),
+      status: z.enum(['draft', 'testing', 'production', 'deprecated']),
+      cacheEnabled: z.boolean(),
+      structuredOutput: z.boolean(),
+      storeEnabled: z.boolean(),
+      usesParallelTools: z.boolean(),
+      usesContinuation: z.boolean().default(false),
+      avgInputTokens: z.number().int().min(0),
+      avgOutputTokens: z.number().int().min(0),
+      monthlyRequests: z.number().int().min(0),
+      cacheHitRate: z.number().min(0).max(1),
+      ownerName: z.string().max(80),
+      notes: z.string().max(4000),
+    }),
+  ).max(200),
+  prompts: z.array(
+    z.object({
+      id: z.string().min(1).max(80),
+      featureCardId: z.string().min(1).max(80),
+      versionNumber: z.number().int().positive(),
+      label: z.string().min(1).max(80),
+      systemPrompt: z.string().max(50000),
+      userTemplate: z.string().max(20000),
+      changeNote: z.string().max(500),
+      isActive: z.boolean(),
+    }),
+  ).max(500),
+  guardrails: z.array(
+    z.object({
+      id: z.string().min(1).max(80),
+      featureCardId: z.string().min(1).max(80),
+      templateId: z.string().nullable(),
+      customTitle: z.string().nullable(),
+      status: z.enum(['pass', 'fail', 'skip', 'pending']),
+      note: z.string().max(500),
+    }),
+  ).max(500),
+});
+
 // Resolve session user on every /api/* request
 app.use('/api/*', async (c, next) => {
   const token = getCookie(c, SESSION_COOKIE_NAME);
@@ -573,6 +631,118 @@ app.post('/api/cards/:id/guardrails', async (c) => {
     .bind(id, cardId, parsed.data.customTitle)
     .run();
   return c.json({ id }, 201);
+});
+
+app.post('/api/import', async (c) => {
+  const user = requireUser(c);
+  if (!user) return c.json({ error: 'Unauthorized' }, 401);
+
+  const parsed = ImportWorkspaceBody.safeParse(await c.req.json());
+  if (!parsed.success) return c.json({ error: parsed.error.flatten() }, 400);
+
+  const now = new Date().toISOString();
+  // Scope imported IDs to this user so demo IDs never collide across accounts.
+  const projectIdMap = new Map<string, string>();
+  const cardIdMap = new Map<string, string>();
+  const statements: D1PreparedStatement[] = [];
+
+  for (const p of parsed.data.projects) {
+    const newId = `proj-${crypto.randomUUID().slice(0, 8)}`;
+    projectIdMap.set(p.id, newId);
+    statements.push(
+      c.env.DB.prepare(
+        'INSERT OR IGNORE INTO projects (id, owner_id, name, slug, description, tags_json, is_demo, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)',
+      ).bind(newId, user.id, p.name, p.slug, p.description, JSON.stringify(p.tags), now, now),
+    );
+  }
+
+  for (const card of parsed.data.cards) {
+    const mappedProjectId = projectIdMap.get(card.projectId);
+    if (!mappedProjectId) continue;
+    const newCardId = `card-${crypto.randomUUID().slice(0, 8)}`;
+    cardIdMap.set(card.id, newCardId);
+    statements.push(
+      c.env.DB.prepare(
+        `INSERT INTO feature_cards
+          (id, project_id, model_id, name, slug, role_type, thinking_level, uses_thinking_budget, status,
+           cache_enabled, structured_output, store_enabled, uses_parallel_tools, uses_continuation,
+           avg_input_tokens, avg_output_tokens, monthly_requests, cache_hit_rate, owner_name, notes, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).bind(
+        newCardId,
+        mappedProjectId,
+        card.modelId,
+        card.name,
+        card.slug,
+        card.roleType,
+        card.thinkingLevel,
+        card.usesThinkingBudget ? 1 : 0,
+        card.status,
+        card.cacheEnabled ? 1 : 0,
+        card.structuredOutput ? 1 : 0,
+        card.storeEnabled ? 1 : 0,
+        card.usesParallelTools ? 1 : 0,
+        card.usesContinuation ? 1 : 0,
+        card.avgInputTokens,
+        card.avgOutputTokens,
+        card.monthlyRequests,
+        card.cacheHitRate,
+        card.ownerName || user.username,
+        card.notes,
+        now,
+        now,
+      ),
+    );
+  }
+
+  for (const prompt of parsed.data.prompts) {
+    const mappedCardId = cardIdMap.get(prompt.featureCardId);
+    if (!mappedCardId) continue;
+    statements.push(
+      c.env.DB.prepare(
+        `INSERT INTO prompt_versions
+          (id, feature_card_id, version_number, label, system_prompt, user_template, change_note, is_active, created_by, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).bind(
+        `pmt-${crypto.randomUUID().slice(0, 8)}`,
+        mappedCardId,
+        prompt.versionNumber,
+        prompt.label,
+        prompt.systemPrompt,
+        prompt.userTemplate,
+        prompt.changeNote,
+        prompt.isActive ? 1 : 0,
+        user.id,
+        now,
+      ),
+    );
+  }
+
+  for (const g of parsed.data.guardrails) {
+    const mappedCardId = cardIdMap.get(g.featureCardId);
+    if (!mappedCardId) continue;
+    statements.push(
+      c.env.DB.prepare(
+        `INSERT INTO feature_guardrails
+          (id, feature_card_id, template_id, custom_title, status, note, checked_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      ).bind(
+        `gr-${crypto.randomUUID().slice(0, 8)}`,
+        mappedCardId,
+        g.templateId,
+        g.customTitle,
+        g.status,
+        g.note,
+        g.status === 'pending' ? null : now,
+      ),
+    );
+  }
+
+  if (statements.length > 0) {
+    await c.env.DB.batch(statements);
+  }
+
+  return c.json({ ok: true, importedProjects: parsed.data.projects.length, importedCards: parsed.data.cards.length }, 201);
 });
 
 // Fallback non-API requests to SPA static assets

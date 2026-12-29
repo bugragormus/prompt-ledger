@@ -94,6 +94,11 @@ export const tr: TranslationDict = {
     projectName: 'Proje Adı',
     projectDesc: 'Açıklama',
     projectTags: 'Etiketler (virgülle ayırın)',
+    emptyCloudTitle: 'D1 bulut çalışma alanınız boş',
+    emptyCloudDesc: 'Örnek demo projelerini (Gemini 4 kartları, prompt diff’leri ve HTTP 400 kontrolleri) hesabınıza aktarabilir veya sıfırdan proje açabilirsiniz.',
+    importDemoBtn: 'Demo Projelerini Aktar',
+    importingDemo: 'Aktarılıyor…',
+    syncErrorPrefix: 'Bulut senkron hatası:',
   },
   project: {
     newCard: 'Yeni Özellik Kartı',

@@ -92,6 +92,11 @@ export const en = {
     projectName: 'Project Name',
     projectDesc: 'Description',
     projectTags: 'Tags (comma-separated)',
+    emptyCloudTitle: 'Your D1 cloud workspace is empty',
+    emptyCloudDesc: 'Import the starter demo projects (with Gemini 4 cards, prompt diffs, and HTTP 400 checks) or create a blank project.',
+    importDemoBtn: 'Import Demo Projects',
+    importingDemo: 'Importing…',
+    syncErrorPrefix: 'Cloud sync error:',
   },
   project: {
     newCard: 'New Feature Card',

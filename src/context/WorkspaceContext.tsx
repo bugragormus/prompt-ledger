@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { GUARDRAIL_TEMPLATES, MODEL_CATALOG } from '../data/seed';
+import { GUARDRAIL_TEMPLATES, INITIAL_DEMO_DATA, MODEL_CATALOG } from '../data/seed';
 import {
   apiActivatePrompt,
   apiAddCustomGuardrail,
@@ -9,6 +9,7 @@ import {
   apiDeleteCard,
   apiDeleteProject,
   apiFetchWorkspace,
+  apiImportWorkspace,
   apiLogout,
   apiPatchCard,
   apiPatchGuardrail,
@@ -55,11 +56,19 @@ interface CreatePromptInput {
   activate?: boolean;
 }
 
+export interface SyncToast {
+  type: 'error' | 'info';
+  message: string;
+}
+
 interface WorkspaceContextValue {
   data: WorkspaceData;
   user: AuthUser | null;
   authConfigured: boolean;
   isCloudMode: boolean;
+  syncToast: SyncToast | null;
+  dismissToast: () => void;
+  importDemoToCloud: () => Promise<void>;
   signOut: () => Promise<void>;
   createProject: (input: CreateProjectInput) => Project;
   deleteProject: (projectId: string) => void;
@@ -88,8 +97,23 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<WorkspaceData>(() => loadWorkspace());
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authConfigured, setAuthConfigured] = useState(false);
+  const [syncToast, setSyncToast] = useState<SyncToast | null>(null);
 
   const isCloudMode = Boolean(user);
+
+  const dismissToast = useCallback(() => setSyncToast(null), []);
+
+  const reportSyncError = useCallback((err: unknown) => {
+    const message = err instanceof Error ? err.message : 'Cloud sync failed';
+    setSyncToast({ type: 'error', message });
+  }, []);
+
+  const runSync = useCallback(
+    (task: Promise<void>) => {
+      void task.catch(reportSyncError);
+    },
+    [reportSyncError],
+  );
 
   useEffect(() => {
     let active = true;
@@ -99,26 +123,44 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setAuthConfigured(me.authConfigured);
       if (me.user) {
         setUser(me.user);
-        const cloud = await apiFetchWorkspace();
-        if (active && cloud && cloud.projects.length > 0) {
-          setData(cloud);
+        try {
+          const cloud = await apiFetchWorkspace();
+          if (active) setData(cloud);
+        } catch (err) {
+          if (active) reportSyncError(err);
         }
       }
     })();
     return () => {
       active = false;
     };
-  }, []);
+  }, [reportSyncError]);
 
   useEffect(() => {
     if (!isCloudMode) saveWorkspace(data);
   }, [data, isCloudMode]);
 
   const signOut = useCallback(async () => {
-    await apiLogout();
+    try {
+      await apiLogout();
+    } catch (err) {
+      reportSyncError(err);
+    }
     setUser(null);
     setData(loadWorkspace());
-  }, []);
+  }, [reportSyncError]);
+
+  const importDemoToCloud = useCallback(async () => {
+    try {
+      await apiImportWorkspace(INITIAL_DEMO_DATA);
+      const fresh = await apiFetchWorkspace();
+      setData(fresh);
+      setSyncToast({ type: 'info', message: 'Demo projects imported to D1 cloud.' });
+    } catch (err) {
+      reportSyncError(err);
+      throw err;
+    }
+  }, [reportSyncError]);
 
   const createProject = useCallback((input: CreateProjectInput): Project => {
     const now = new Date().toISOString();
@@ -140,16 +182,18 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       projects: [project, ...prev.projects],
     }));
     if (isCloudMode) {
-      void apiCreateProject({
-        id: project.id,
-        name: project.name,
-        slug: project.slug,
-        description: project.description,
-        tags: project.tags,
-      });
+      runSync(
+        apiCreateProject({
+          id: project.id,
+          name: project.name,
+          slug: project.slug,
+          description: project.description,
+          tags: project.tags,
+        }),
+      );
     }
     return project;
-  }, [data.projects, isCloudMode]);
+  }, [data.projects, isCloudMode, runSync]);
 
   const deleteProject = useCallback((projectId: string) => {
     setData((prev) => {
@@ -162,8 +206,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         guardrails: prev.guardrails.filter((g) => !cardIds.has(g.featureCardId)),
       };
     });
-    if (isCloudMode) void apiDeleteProject(projectId);
-  }, [isCloudMode]);
+    if (isCloudMode) runSync(apiDeleteProject(projectId));
+  }, [isCloudMode, runSync]);
 
   const createCard = useCallback((input: CreateCardInput): FeatureCard => {
     const now = new Date().toISOString();
@@ -229,22 +273,24 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       guardrails: [...prev.guardrails, ...starterGuardrails],
     }));
     if (isCloudMode) {
-      void apiCreateCard(card.projectId, {
-        id: card.id,
-        modelId: card.modelId,
-        name: card.name,
-        slug: card.slug,
-        roleType: card.roleType,
-        thinkingLevel: card.thinkingLevel,
-        avgInputTokens: card.avgInputTokens,
-        avgOutputTokens: card.avgOutputTokens,
-        monthlyRequests: card.monthlyRequests,
-        ownerName: card.ownerName,
-      });
+      runSync(
+        apiCreateCard(card.projectId, {
+          id: card.id,
+          modelId: card.modelId,
+          name: card.name,
+          slug: card.slug,
+          roleType: card.roleType,
+          thinkingLevel: card.thinkingLevel,
+          avgInputTokens: card.avgInputTokens,
+          avgOutputTokens: card.avgOutputTokens,
+          monthlyRequests: card.monthlyRequests,
+          ownerName: card.ownerName,
+        }),
+      );
     }
 
     return card;
-  }, [data.cards, isCloudMode]);
+  }, [data.cards, isCloudMode, runSync]);
 
   const updateCard = useCallback((cardId: string, patch: Partial<FeatureCard>) => {
     const now = new Date().toISOString();
@@ -252,8 +298,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       ...prev,
       cards: prev.cards.map((c) => (c.id === cardId ? { ...c, ...patch, updatedAt: now } : c)),
     }));
-    if (isCloudMode) void apiPatchCard(cardId, patch);
-  }, [isCloudMode]);
+    if (isCloudMode) runSync(apiPatchCard(cardId, patch));
+  }, [isCloudMode, runSync]);
 
   const deleteCard = useCallback((cardId: string) => {
     setData((prev) => ({
@@ -262,8 +308,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       prompts: prev.prompts.filter((p) => p.featureCardId !== cardId),
       guardrails: prev.guardrails.filter((g) => g.featureCardId !== cardId),
     }));
-    if (isCloudMode) void apiDeleteCard(cardId);
-  }, [isCloudMode]);
+    if (isCloudMode) runSync(apiDeleteCard(cardId));
+  }, [isCloudMode, runSync]);
 
   const createPromptVersion = useCallback(
     (input: CreatePromptInput): PromptVersion => {
@@ -295,18 +341,20 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         cards: prev.cards.map((c) => (c.id === input.featureCardId ? { ...c, updatedAt: now } : c)),
       }));
       if (isCloudMode) {
-        void apiCreatePrompt(input.featureCardId, {
-          label: prompt.label,
-          systemPrompt: prompt.systemPrompt,
-          userTemplate: prompt.userTemplate,
-          changeNote: prompt.changeNote,
-          activate: shouldActivate,
-        });
+        runSync(
+          apiCreatePrompt(input.featureCardId, {
+            label: prompt.label,
+            systemPrompt: prompt.systemPrompt,
+            userTemplate: prompt.userTemplate,
+            changeNote: prompt.changeNote,
+            activate: shouldActivate,
+          }),
+        );
       }
 
       return prompt;
     },
-    [data.prompts, isCloudMode],
+    [data.prompts, isCloudMode, runSync],
   );
 
   const activatePromptVersion = useCallback((cardId: string, promptId: string) => {
@@ -318,8 +366,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       ),
       cards: prev.cards.map((c) => (c.id === cardId ? { ...c, updatedAt: now } : c)),
     }));
-    if (isCloudMode) void apiActivatePrompt(cardId, promptId);
-  }, [isCloudMode]);
+    if (isCloudMode) runSync(apiActivatePrompt(cardId, promptId));
+  }, [isCloudMode, runSync]);
 
   const updateGuardrail = useCallback((guardrailId: string, status: GuardrailStatus, note?: string) => {
     const now = new Date().toISOString();
@@ -336,8 +384,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           : g,
       ),
     }));
-    if (isCloudMode) void apiPatchGuardrail(guardrailId, status, note);
-  }, [isCloudMode]);
+    if (isCloudMode) runSync(apiPatchGuardrail(guardrailId, status, note));
+  }, [isCloudMode, runSync]);
 
   const addCustomGuardrail = useCallback((cardId: string, title: string) => {
     const clean = title.trim();
@@ -355,12 +403,25 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       ...prev,
       guardrails: [...prev.guardrails, item],
     }));
-    if (isCloudMode) void apiAddCustomGuardrail(cardId, clean);
-  }, [isCloudMode]);
+    if (isCloudMode) runSync(apiAddCustomGuardrail(cardId, clean));
+  }, [isCloudMode, runSync]);
 
-  const importWorkspace = useCallback((next: WorkspaceData) => {
-    setData(next);
-  }, []);
+  const importWorkspace = useCallback(
+    (next: WorkspaceData) => {
+      if (isCloudMode) {
+        runSync(
+          (async () => {
+            await apiImportWorkspace(next);
+            const fresh = await apiFetchWorkspace();
+            setData(fresh);
+          })(),
+        );
+      } else {
+        setData(next);
+      }
+    },
+    [isCloudMode, runSync],
+  );
 
   const resetDemo = useCallback(() => {
     setData(resetWorkspace());
@@ -372,6 +433,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       user,
       authConfigured,
       isCloudMode,
+      syncToast,
+      dismissToast,
+      importDemoToCloud,
       signOut,
       createProject,
       deleteProject,
@@ -390,6 +454,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       user,
       authConfigured,
       isCloudMode,
+      syncToast,
+      dismissToast,
+      importDemoToCloud,
       signOut,
       createProject,
       deleteProject,

@@ -12,6 +12,18 @@ export interface AuthMeResponse {
   authConfigured: boolean;
 }
 
+async function assertOk(res: Response, fallback: string): Promise<void> {
+  if (res.ok) return;
+  let detail = '';
+  try {
+    const body = (await res.json()) as { error?: unknown };
+    if (typeof body.error === 'string') detail = body.error;
+  } catch {
+    // ignore non-JSON error body
+  }
+  throw new Error(detail ? `${fallback}: ${detail}` : `${fallback} (HTTP ${res.status})`);
+}
+
 export async function fetchAuthMe(): Promise<AuthMeResponse | null> {
   try {
     const res = await fetch('/api/auth/me', { credentials: 'include' });
@@ -23,12 +35,13 @@ export async function fetchAuthMe(): Promise<AuthMeResponse | null> {
 }
 
 export async function apiLogout(): Promise<void> {
-  await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+  const res = await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+  await assertOk(res, 'Logout failed');
 }
 
-export async function apiFetchWorkspace(): Promise<WorkspaceData | null> {
+export async function apiFetchWorkspace(): Promise<WorkspaceData> {
   const res = await fetch('/api/workspace', { credentials: 'include' });
-  if (!res.ok) return null;
+  await assertOk(res, 'Failed to load workspace');
   return (await res.json()) as WorkspaceData;
 }
 
@@ -39,19 +52,21 @@ export async function apiCreateProject(body: {
   description: string;
   tags: string[];
 }): Promise<void> {
-  await fetch('/api/projects', {
+  const res = await fetch('/api/projects', {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
+  await assertOk(res, 'Failed to create project');
 }
 
 export async function apiDeleteProject(projectId: string): Promise<void> {
-  await fetch(`/api/projects/${encodeURIComponent(projectId)}`, {
+  const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}`, {
     method: 'DELETE',
     credentials: 'include',
   });
+  await assertOk(res, 'Failed to delete project');
 }
 
 export async function apiCreateCard(
@@ -69,63 +84,87 @@ export async function apiCreateCard(
     ownerName: string;
   },
 ): Promise<void> {
-  await fetch(`/api/projects/${encodeURIComponent(projectId)}/cards`, {
+  const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/cards`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
+  await assertOk(res, 'Failed to create card');
 }
 
 export async function apiPatchCard(cardId: string, patch: Partial<FeatureCard>): Promise<void> {
-  await fetch(`/api/cards/${encodeURIComponent(cardId)}`, {
+  const res = await fetch(`/api/cards/${encodeURIComponent(cardId)}`, {
     method: 'PATCH',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(patch),
   });
+  await assertOk(res, 'Failed to save card changes');
 }
 
 export async function apiDeleteCard(cardId: string): Promise<void> {
-  await fetch(`/api/cards/${encodeURIComponent(cardId)}`, {
+  const res = await fetch(`/api/cards/${encodeURIComponent(cardId)}`, {
     method: 'DELETE',
     credentials: 'include',
   });
+  await assertOk(res, 'Failed to delete card');
 }
 
 export async function apiCreatePrompt(
   cardId: string,
   body: { label: string; systemPrompt: string; userTemplate: string; changeNote: string; activate: boolean },
 ): Promise<void> {
-  await fetch(`/api/cards/${encodeURIComponent(cardId)}/prompts`, {
+  const res = await fetch(`/api/cards/${encodeURIComponent(cardId)}/prompts`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
+  await assertOk(res, 'Failed to create prompt version');
 }
 
 export async function apiActivatePrompt(cardId: string, promptId: string): Promise<void> {
-  await fetch(`/api/cards/${encodeURIComponent(cardId)}/prompts/${encodeURIComponent(promptId)}/activate`, {
-    method: 'POST',
-    credentials: 'include',
-  });
+  const res = await fetch(
+    `/api/cards/${encodeURIComponent(cardId)}/prompts/${encodeURIComponent(promptId)}/activate`,
+    {
+      method: 'POST',
+      credentials: 'include',
+    },
+  );
+  await assertOk(res, 'Failed to activate prompt version');
 }
 
-export async function apiPatchGuardrail(guardrailId: string, status: GuardrailStatus, note?: string): Promise<void> {
-  await fetch(`/api/guardrails/${encodeURIComponent(guardrailId)}`, {
+export async function apiPatchGuardrail(
+  guardrailId: string,
+  status: GuardrailStatus,
+  note?: string,
+): Promise<void> {
+  const res = await fetch(`/api/guardrails/${encodeURIComponent(guardrailId)}`, {
     method: 'PATCH',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ status, note }),
   });
+  await assertOk(res, 'Failed to update guardrail');
 }
 
 export async function apiAddCustomGuardrail(cardId: string, customTitle: string): Promise<void> {
-  await fetch(`/api/cards/${encodeURIComponent(cardId)}/guardrails`, {
+  const res = await fetch(`/api/cards/${encodeURIComponent(cardId)}/guardrails`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ customTitle }),
   });
+  await assertOk(res, 'Failed to add custom guardrail');
+}
+
+export async function apiImportWorkspace(data: WorkspaceData): Promise<void> {
+  const res = await fetch('/api/import', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+  await assertOk(res, 'Failed to import workspace into cloud');
 }
