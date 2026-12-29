@@ -19,7 +19,7 @@ PromptLedger must feel like a precision engineering tool — aligned with the cr
 
 ## 3. Typography
 
-- **UI / Headings:** `Inter` (or `Geist`) — crisp optical legibility, tight tracking on display titles (`-0.02em`).
+- **UI / Headings:** `IBM Plex Sans` — crisp optical legibility, full Turkish glyph support, tight tracking on display titles (`-0.02em`).
 - **Technical Values:** `JetBrains Mono` (or `Geist Mono`) with `font-variant-numeric: tabular-nums` for:
   - Model IDs (`gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-carbon`)
   - Thinking levels (`LOW`, `MEDIUM`, `HIGH`, `XHIGH`)
