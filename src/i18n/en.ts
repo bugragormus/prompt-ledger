@@ -184,7 +184,7 @@ export const en = {
     resetDone: 'Demo workspace restored to defaults.',
     authTitle: 'Cloud Sync (GitHub OAuth)',
     authDesc:
-      'PromptLedger uses Cloudflare D1 (SQLite) + Hono Workers for zero-cost cloud persistence. GitHub OAuth sign-in is scheduled for Phase 4.',
+      'PromptLedger uses Cloudflare D1 (SQLite) + Hono Workers for zero-cost cloud persistence. Sign in with GitHub from the top header once OAuth credentials are configured.',
   },
 } as const;
 

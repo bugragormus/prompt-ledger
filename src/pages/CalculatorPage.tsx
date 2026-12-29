@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ModelBadge } from '../components/Badges';
 import { MODEL_CATALOG } from '../data/seed';
 import { usePreferences } from '../i18n/context';
@@ -215,6 +215,7 @@ export function CalculatorPage() {
                 <XAxis dataKey="displayName" tick={{ fill: theme === 'dark' ? '#a1a8b3' : '#4b5563', fontSize: 12 }} />
                 <YAxis tickFormatter={(v) => `$${v}`} tick={{ fill: theme === 'dark' ? '#a1a8b3' : '#4b5563', fontSize: 12 }} />
                 <Tooltip formatter={(value: number) => formatUsd(value)} />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Bar dataKey="monthlyInputUsd" stackId="a" name={t.calculator.inputSpend} fill={theme === 'dark' ? '#60a5fa' : '#2563eb'} />
                 <Bar dataKey="monthlyOutputUsd" stackId="a" name={t.calculator.outputSpend} fill={theme === 'dark' ? '#4b5563' : '#0f172a'} />
               </BarChart>

@@ -186,6 +186,6 @@ export const tr: TranslationDict = {
     resetDone: 'Demo çalışma alanı varsayılanlara döndürüldü.',
     authTitle: 'Bulut Senkronizasyonu (GitHub OAuth)',
     authDesc:
-      'PromptLedger sıfır maliyetli bulut kalıcılığı için Cloudflare D1 (SQLite) + Hono Workers kullanır. GitHub OAuth girişi Faz 4’te eklenecektir.',
+      'PromptLedger sıfır maliyetli bulut kalıcılığı için Cloudflare D1 (SQLite) + Hono Workers kullanır. OAuth bilgileri tanımlandığında üst bardan GitHub ile giriş yapabilirsiniz.',
   },
 };

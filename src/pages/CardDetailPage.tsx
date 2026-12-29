@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { AlertTriangle, ArrowLeft, CheckCircle2, Info, Plus, Trash2 } from 'lucide-react';
 import { GuardrailStatusIcon, ModelBadge, StatusBadge, ThinkingBadge } from '../components/Badges';
 import { DiffViewer } from '../components/DiffViewer';
@@ -460,32 +460,36 @@ export function CardDetailPage() {
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span style={{ color: 'var(--text-muted)' }}>{t.card.compareFrom}</span>
-                  <select
-                    value={effectiveFrom?.id ?? ''}
-                    onChange={(e) => setFromId(e.target.value)}
-                    className="font-mono-tech rounded-md border px-2.5 py-1.5 text-xs"
-                    style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border)', color: 'var(--text-primary)' }}
-                  >
-                    {cardPrompts.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        v{p.versionNumber} · {p.label}
-                      </option>
-                    ))}
-                  </select>
-                  <span style={{ color: 'var(--text-muted)' }}>{t.card.compareTo}</span>
-                  <select
-                    value={effectiveTo?.id ?? ''}
-                    onChange={(e) => setToId(e.target.value)}
-                    className="font-mono-tech rounded-md border px-2.5 py-1.5 text-xs"
-                    style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border)', color: 'var(--text-primary)' }}
-                  >
-                    {cardPrompts.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        v{p.versionNumber} · {p.label}
-                      </option>
-                    ))}
-                  </select>
+                  <label className="inline-flex items-center gap-1.5">
+                    <span style={{ color: 'var(--text-muted)' }}>{t.card.compareFrom}</span>
+                    <select
+                      value={effectiveFrom?.id ?? ''}
+                      onChange={(e) => setFromId(e.target.value)}
+                      className="font-mono-tech rounded-md border px-2.5 py-1.5 text-xs"
+                      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border)', color: 'var(--text-primary)' }}
+                    >
+                      {cardPrompts.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          v{p.versionNumber} · {p.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5">
+                    <span style={{ color: 'var(--text-muted)' }}>{t.card.compareTo}</span>
+                    <select
+                      value={effectiveTo?.id ?? ''}
+                      onChange={(e) => setToId(e.target.value)}
+                      className="font-mono-tech rounded-md border px-2.5 py-1.5 text-xs"
+                      style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border)', color: 'var(--text-primary)' }}
+                    >
+                      {cardPrompts.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          v{p.versionNumber} · {p.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 </div>
 
                 <div className="inline-flex rounded-md border p-0.5 text-xs font-medium" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-subtle)' }}>
@@ -695,6 +699,7 @@ export function CardDetailPage() {
                   <XAxis dataKey="displayName" tick={{ fill: theme === 'dark' ? '#a1a8b3' : '#4b5563', fontSize: 12 }} />
                   <YAxis tickFormatter={(v) => `$${v}`} tick={{ fill: theme === 'dark' ? '#a1a8b3' : '#4b5563', fontSize: 12 }} />
                   <Tooltip formatter={(value: number) => formatUsd(value)} />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
                   <Bar dataKey="monthlyInputUsd" stackId="a" name={t.calculator.inputSpend} fill={theme === 'dark' ? '#60a5fa' : '#2563eb'} />
                   <Bar dataKey="monthlyOutputUsd" stackId="a" name={t.calculator.outputSpend} fill={theme === 'dark' ? '#4b5563' : '#0f172a'} />
                 </BarChart>
