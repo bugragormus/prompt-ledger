@@ -45,6 +45,6 @@ Legend: `[ ]` pending · `[/]` in progress · `[x]` done
 - [x] Unit tests (`vitest`) for cost calculator, guardrail rules, slugify, JSON round-trip (9/9 passing)
 - [x] `npm run typecheck` (frontend + worker) & `npm run build` clean pass
 - [x] Provision remote D1 DB (`wrangler d1 create`), apply migration & seed, set `SESSION_SECRET`
-- [ ] Create GitHub OAuth App & add `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` via `wrangler secret put`
-- [ ] Visual & end-to-end test pass (deferred until after GitHub OAuth setup)
-- [x] Deploy to `ledger.bugragormus.dev` via Cloudflare Workers
+- [x] Create GitHub OAuth App & add `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` via `wrangler secret put`
+- [x] Visual & end-to-end QA pass (0 console errors, 0 HTTP errors, Light/Dark & EN/TR verified)
+- [x] Deploy to `ledger.bugragormus.dev` via Cloudflare Workers & verify `/api/health` + `/api/auth/me` (`authConfigured: true`)
