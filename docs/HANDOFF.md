@@ -6,26 +6,21 @@
 2026-12-29
 
 ## Current State
-- **Phase:** Phases 0–4 code complete (Frontend + Cloudflare Worker + D1 schema + GitHub OAuth ready).
+- **Phase:** Live on Cloudflare Workers (`https://ledger.bugragormus.dev`).
 - **GitHub Repo:** `https://github.com/bugragormus/prompt-ledger` (Public, MIT)
-- **Live Domain Target:** `https://ledger.bugragormus.dev`
-- **Verification:**
-  - `npm run typecheck` (frontend + `tsconfig.worker.json`) → pass (0 errors)
-  - `npm run build` → pass (`dist/` built in ~1.4s)
-  - Full visual & live E2E test pass deferred by owner until after Phase 5 setup/deploy.
+- **Cloudflare Resources:**
+  - Worker: `prompt-ledger` (Version `80eecade-2c71-49b9-ae59-73e8ded848f2`, custom domain `ledger.bugragormus.dev`)
+  - D1 Database: `prompt-ledger-db` (`EEUR`, `0001_init.sql` + `seed.sql` applied)
+  - Secret configured: `SESSION_SECRET`
+- **Remaining Owner Action:** Create GitHub OAuth App & add `GITHUB_CLIENT_ID` + `GITHUB_CLIENT_SECRET` with `wrangler secret put`.
 
-## Exact Next Step (Phase 5 — Cloudflare Provision & Deploy)
-1. Create remote D1 database: `npx wrangler d1 create prompt-ledger-db` and paste `database_id` into `wrangler.jsonc`.
-2. Apply remote schema & seed:
-   ```bash
-   npm run cf:db:migrate:remote
-   npm run cf:db:seed:remote
-   ```
-3. Set secrets (when GitHub OAuth App is created with callback `https://ledger.bugragormus.dev/api/auth/github/callback`):
+## Exact Next Step
+1. Owner creates GitHub OAuth App:
+   - Homepage URL: `https://ledger.bugragormus.dev`
+   - Authorization callback URL: `https://ledger.bugragormus.dev/api/auth/github/callback`
+2. Owner runs:
    ```bash
    npx wrangler secret put GITHUB_CLIENT_ID
    npx wrangler secret put GITHUB_CLIENT_SECRET
-   npx wrangler secret put SESSION_SECRET
    ```
-4. Bind custom domain route `ledger.bugragormus.dev` in Cloudflare & run `npm run cf:deploy`.
-5. Run full visual + functional + E2E QA pass (EN/TR, Light/Dark, GitHub login, D1 CRUD, diff, cost calculator).
+3. Run full live E2E & visual QA pass (demo mode, Light/Dark, EN/TR, GitHub login, D1 CRUD, diff, cost calculator).

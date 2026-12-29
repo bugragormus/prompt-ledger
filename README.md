@@ -4,7 +4,7 @@
 
 Track which **model**, **`thinking_level`**, **prompt version**, **guardrail status**, and **estimated cost** power every AI feature in your product — in one clean, zero-bloat panel.
 
-- **Live:** `https://ledger.bugragormus.dev` *(coming in Phase 5)*
+- **Live:** [`https://ledger.bugragormus.dev`](https://ledger.bugragormus.dev)
 - **Languages:** English (primary) & Türkçe
 - **License:** MIT
 

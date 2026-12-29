@@ -19,8 +19,14 @@
     {
       "binding": "DB",
       "database_name": "prompt-ledger-db",
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "database_id": "7b9e4d6c-583b-4459-a523-e62da6987cbb",
       "migrations_dir": "migrations"
+    }
+  ],
+  "routes": [
+    {
+      "pattern": "ledger.bugragormus.dev",
+      "custom_domain": true
     }
   ],
   "vars": {

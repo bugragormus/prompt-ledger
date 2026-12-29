@@ -44,6 +44,7 @@ Legend: `[ ]` pending · `[/]` in progress · `[x]` done
 ## Phase 5 — QA & Deployment
 - [x] Unit tests (`vitest`) for cost calculator, guardrail rules, slugify, JSON round-trip (9/9 passing)
 - [x] `npm run typecheck` (frontend + worker) & `npm run build` clean pass
-- [ ] Provision remote D1 DB (`wrangler d1 create`), apply migration & seed, set GitHub OAuth secrets
-- [ ] Visual & end-to-end test pass (deferred until after deployment per owner instruction)
-- [ ] Deploy to `ledger.bugragormus.dev` via Cloudflare Workers & verify live
+- [x] Provision remote D1 DB (`wrangler d1 create`), apply migration & seed, set `SESSION_SECRET`
+- [ ] Create GitHub OAuth App & add `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` via `wrangler secret put`
+- [ ] Visual & end-to-end test pass (deferred until after GitHub OAuth setup)
+- [x] Deploy to `ledger.bugragormus.dev` via Cloudflare Workers
