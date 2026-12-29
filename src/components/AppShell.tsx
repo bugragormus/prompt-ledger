@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
   Calculator,
@@ -8,10 +8,12 @@ import {
   LayoutDashboard,
   Menu,
   Moon,
+  Search,
   Settings,
   Sun,
   X,
 } from 'lucide-react';
+import { CommandPalette } from './CommandPalette';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { usePreferences } from '../i18n/context';
 
@@ -20,6 +22,18 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { data, user, authConfigured, isCloudMode, signOut } = useWorkspace();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const navItemClass = ({ isActive }: { isActive: boolean }) =>
     `flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
@@ -193,6 +207,28 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            {/* Command Palette Trigger */}
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              className="inline-flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs transition-colors hover:border-[var(--border-strong)]"
+              style={{
+                backgroundColor: 'var(--bg-subtle)',
+                borderColor: 'var(--border)',
+                color: 'var(--text-secondary)',
+              }}
+              aria-label={t.palette.trigger}
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">{t.palette.trigger}</span>
+              <kbd
+                className="font-mono-tech hidden rounded border px-1 py-0 text-[11px] sm:inline"
+                style={{ borderColor: 'var(--border-strong)', color: 'var(--text-muted)', backgroundColor: 'var(--bg-surface)' }}
+              >
+                ⌘K
+              </kbd>
+            </button>
+
             {/* Language Switcher */}
             <div
               className="inline-flex rounded-md border p-0.5 text-xs font-medium"
@@ -271,6 +307,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
       </div>
+
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </div>
   );
 }

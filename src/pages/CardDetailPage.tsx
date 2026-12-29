@@ -1,14 +1,16 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { AlertTriangle, ArrowLeft, CheckCircle2, Info, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, CheckCircle2, Copy, Download, Info, Plus, Trash2 } from 'lucide-react';
 import { GuardrailStatusIcon, ModelBadge, StatusBadge, ThinkingBadge } from '../components/Badges';
 import { DiffViewer } from '../components/DiffViewer';
 import { Modal } from '../components/Modal';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { GUARDRAIL_TEMPLATES, MODEL_CATALOG } from '../data/seed';
 import { usePreferences } from '../i18n/context';
+import { buildBailoCardExport } from '../lib/bailoExport';
 import { calculateModelCost, evaluateCardGuardrails, formatUsd, getModelById } from '../lib/rules';
+import { buildPythonSnippet, buildTypeScriptSnippet } from '../lib/snippets';
 import type { FeatureStatus, GuardrailStatus, RoleType, ThinkingLevel } from '../types/domain';
 
 type TabKey = 'overview' | 'prompts' | 'guardrails' | 'cost';
@@ -32,6 +34,8 @@ export function CardDetailPage() {
 
   const [tab, setTab] = useState<TabKey>('overview');
   const [diffMode, setDiffMode] = useState<'unified' | 'side-by-side'>('unified');
+  const [snippetLang, setSnippetLang] = useState<'python' | 'ts'>('python');
+  const [copiedSnippet, setCopiedSnippet] = useState(false);
   const [newPromptOpen, setNewPromptOpen] = useState(false);
   const [promptLabel, setPromptLabel] = useState('');
   const [systemPrompt, setSystemPrompt] = useState('');
@@ -116,6 +120,33 @@ export function CardDetailPage() {
     setCustomCheckTitle('');
   };
 
+  const activePrompt = cardPrompts.find((p) => p.isActive) ?? cardPrompts[cardPrompts.length - 1];
+  const snippetText =
+    snippetLang === 'python'
+      ? buildPythonSnippet(card, activePrompt)
+      : buildTypeScriptSnippet(card, activePrompt);
+
+  const handleExportBailo = () => {
+    const json = JSON.stringify(buildBailoCardExport(project, card, data.prompts, data.guardrails), null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${card.slug}.bailo-card.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleCopySnippet = async () => {
+    try {
+      await navigator.clipboard.writeText(snippetText);
+      setCopiedSnippet(true);
+      setTimeout(() => setCopiedSnippet(false), 1800);
+    } catch {
+      // ignore clipboard restrictions
+    }
+  };
+
   const handleDeleteCard = () => {
     if (!window.confirm(`${t.common.confirmDelete}: ${card.name}?`)) return;
     deleteCard(card.id);
@@ -158,15 +189,26 @@ export function CardDetailPage() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleDeleteCard}
-            className="inline-flex items-center gap-1.5 self-start rounded-md border px-3 py-1.5 text-xs font-medium"
-            style={{ borderColor: 'var(--border)', color: 'var(--status-risk-fg)' }}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            {t.card.deleteCard}
-          </button>
+          <div className="flex flex-wrap items-center gap-2 self-start">
+            <button
+              type="button"
+              onClick={handleExportBailo}
+              className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-[var(--bg-subtle)]"
+              style={{ borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
+            >
+              <Download className="h-3.5 w-3.5" />
+              {t.card.exportBailoCard}
+            </button>
+            <button
+              type="button"
+              onClick={handleDeleteCard}
+              className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium"
+              style={{ borderColor: 'var(--border)', color: 'var(--status-risk-fg)' }}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              {t.card.deleteCard}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -341,6 +383,68 @@ export function CardDetailPage() {
                   </span>
                 </label>
               ))}
+            </section>
+
+            <section
+              className="space-y-3 rounded-lg border p-5"
+              style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border)' }}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-semibold">{t.card.snippetTitle}</h2>
+                  <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
+                    {t.card.snippetDesc}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div
+                    className="inline-flex rounded-md border p-0.5 text-xs font-medium"
+                    style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-subtle)' }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSnippetLang('python')}
+                      className="rounded px-2 py-1"
+                      style={{
+                        backgroundColor: snippetLang === 'python' ? 'var(--bg-surface)' : 'transparent',
+                        color: snippetLang === 'python' ? 'var(--text-primary)' : 'var(--text-muted)',
+                      }}
+                    >
+                      Python
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSnippetLang('ts')}
+                      className="rounded px-2 py-1"
+                      style={{
+                        backgroundColor: snippetLang === 'ts' ? 'var(--bg-surface)' : 'transparent',
+                        color: snippetLang === 'ts' ? 'var(--text-primary)' : 'var(--text-muted)',
+                      }}
+                    >
+                      TypeScript
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopySnippet()}
+                    className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium hover:bg-[var(--bg-subtle)]"
+                    style={{ borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
+                  >
+                    {copiedSnippet ? <Check className="h-3.5 w-3.5" style={{ color: 'var(--status-prod-fg)' }} /> : <Copy className="h-3.5 w-3.5" />}
+                    {copiedSnippet ? t.common.copied : t.common.copy}
+                  </button>
+                </div>
+              </div>
+              <pre
+                className="font-mono-tech overflow-x-auto rounded-md border p-4 text-xs leading-5"
+                style={{
+                  backgroundColor: 'var(--bg-canvas)',
+                  borderColor: 'var(--border)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <code>{snippetText}</code>
+              </pre>
             </section>
           </div>
 

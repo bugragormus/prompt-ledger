@@ -2,6 +2,7 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import { Download, RotateCcw, Upload } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { usePreferences } from '../i18n/context';
+import { exportWorkspaceAsBailoJson } from '../lib/bailoExport';
 import { exportWorkspaceJson, parseImportWorkspaceJson } from '../lib/storage';
 
 export function SettingsPage() {
@@ -17,6 +18,17 @@ export function SettingsPage() {
     const a = document.createElement('a');
     a.href = url;
     a.download = `prompt-ledger-export-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportBailo = () => {
+    const json = exportWorkspaceAsBailoJson(data);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `prompt-ledger-bailo-cards-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -135,6 +147,16 @@ export function SettingsPage() {
           >
             <Download className="h-4 w-4" />
             {t.common.export}
+          </button>
+          <button
+            type="button"
+            onClick={handleExportBailo}
+            className="inline-flex items-center gap-1.5 rounded-md border px-3.5 py-2 text-sm font-medium"
+            style={{ borderColor: 'var(--border-strong)', backgroundColor: 'var(--bg-canvas)' }}
+            title={t.settings.exportBailoHint}
+          >
+            <Download className="h-4 w-4" />
+            {t.settings.exportBailoBundle}
           </button>
           <button
             type="button"

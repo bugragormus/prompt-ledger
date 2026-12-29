@@ -149,6 +149,9 @@ export const tr: TranslationDict = {
     modelCompareTitle: 'Aylık Maliyet Karşılaştırması (aynı trafik)',
     deleteCard: 'Kartı Sil',
     savedToast: 'Yerel sandbox’a kaydedildi',
+    exportBailoCard: 'Bailo JSON İndir',
+    snippetTitle: 'Interactions API Kod Parçası',
+    snippetDesc: 'Kartın aktif modeli, thinking seviyesi, bayrakları ve prompt’undan üretilen kopyalamaya hazır çağrı.',
   },
   calculator: {
     title: 'Maliyet Hesaplayıcı ve Model Matrisi',
@@ -187,5 +190,17 @@ export const tr: TranslationDict = {
     authTitle: 'Bulut Senkronizasyonu (GitHub OAuth)',
     authDesc:
       'PromptLedger sıfır maliyetli bulut kalıcılığı için Cloudflare D1 (SQLite) + Hono Workers kullanır. OAuth bilgileri tanımlandığında üst bardan GitHub ile giriş yapabilirsiniz.',
+    exportBailoBundle: 'Bailo Uyumlu JSON Dışa Aktar',
+    exportBailoHint: 'Model kartlarını GCHQ Bailo şemasına uyumlu formatta dışa aktarır.',
+  },
+  palette: {
+    trigger: 'Ara',
+    placeholder: 'Kart, proje veya hızlı aksiyona git...',
+    groupPages: 'Sayfalar',
+    groupActions: 'Hızlı Aksiyon',
+    switchLight: 'Açık Temaya Geç',
+    switchDark: 'Koyu Temaya Geç',
+    switchTr: 'Dili Türkçe Yap',
+    switchEn: 'Dili İngilizce Yap',
   },
 };

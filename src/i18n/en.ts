@@ -147,6 +147,9 @@ export const en = {
     modelCompareTitle: 'Monthly Cost Comparison (same traffic)',
     deleteCard: 'Delete Card',
     savedToast: 'Saved to local sandbox',
+    exportBailoCard: 'Export Bailo JSON',
+    snippetTitle: 'Interactions API Snippet',
+    snippetDesc: 'Copy-ready call generated from this card’s live model, thinking level, flags, and active prompt.',
   },
   calculator: {
     title: 'Cost Calculator & Model Matrix',
@@ -185,6 +188,18 @@ export const en = {
     authTitle: 'Cloud Sync (GitHub OAuth)',
     authDesc:
       'PromptLedger uses Cloudflare D1 (SQLite) + Hono Workers for zero-cost cloud persistence. Sign in with GitHub from the top header once OAuth credentials are configured.',
+    exportBailoBundle: 'Export Bailo-Compatible JSON',
+    exportBailoHint: 'Exports model cards using a schema aligned with GCHQ Bailo.',
+  },
+  palette: {
+    trigger: 'Search',
+    placeholder: 'Jump to card, project, or action...',
+    groupPages: 'Pages',
+    groupActions: 'Quick Action',
+    switchLight: 'Switch to Light Mode',
+    switchDark: 'Switch to Dark Mode',
+    switchTr: 'Switch language to Türkçe',
+    switchEn: 'Switch language to English',
   },
 } as const;
 

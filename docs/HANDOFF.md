@@ -6,8 +6,13 @@
 2026-12-29
 
 ## Current State
-- **Status:** v1 **complete and live** at [`https://ledger.bugragormus.dev`](https://ledger.bugragormus.dev) 🎉
+- **Status:** v1.1 **complete and live** at [`https://ledger.bugragormus.dev`](https://ledger.bugragormus.dev)
 - **GitHub Repo:** `https://github.com/bugragormus/prompt-ledger` (Public, MIT)
+- **v1.1 Features Shipped:**
+  - Bailo-compatible Model Card JSON export (per-card and full workspace bundle)
+  - Copy-ready **Interactions API** snippets (Python & TypeScript) with live HTTP 400 warning headers
+  - **`⌘K` / `Ctrl+K`** quick search & command palette (cards, projects, pages, theme, language)
+  - `React.lazy` route code-splitting for `CardDetailPage` and `CalculatorPage` (recharts split out of main chunk)
 - **Live Verification:**
   - `GET /api/health` → `{"ok":true,"db":"connected","authConfigured":true}`
   - `GET /api/auth/me` → `{"user":null,"authConfigured":true}`
